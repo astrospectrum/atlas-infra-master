@@ -49,11 +49,13 @@ export async function layoutGraph(graph: VisibleGraph): Promise<{ nodes: AtlasNo
     if (p) p.children = list;
   }
 
-  const edges: ElkExtendedEdge[] = graph.edges.map((e, i) => ({
-    id: e.id ?? `e${i}-${e.from}-${e.to}`,
-    sources: [e.from],
-    targets: [e.to],
-  }));
+  // Only primary (solid) edges drive the layering. Dashed edges are secondary
+  // traffic (egress, replication, scraping) and would otherwise drag nodes
+  // like the internet gateway to the wrong end of the picture.
+  const edges: ElkExtendedEdge[] = graph.edges
+    .map((e, i) => ({ e, id: e.id ?? `e${i}-${e.from}-${e.to}` }))
+    .filter(({ e }) => e.style !== 'dashed')
+    .map(({ e, id }) => ({ id, sources: [e.from], targets: [e.to] }));
 
   const root: ElkNode = {
     id: 'root',
