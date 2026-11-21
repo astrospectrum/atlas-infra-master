@@ -175,7 +175,7 @@ export const BLANK_TEMPLATE = `# Atlas Infra architecture (DSL v0)
 id: my-architecture
 name: My architecture
 description: A web app behind a load balancer with a database in a private subnet.
-layers: [network, services, data]
+layers: [ network, services, data ]
 
 groups:
   - id: vpc

@@ -13,6 +13,7 @@ const MAX_SHARE_URL = 8000;
 export default function EditorPanel() {
   const draftText = useAtlasStore((s) => s.draftText);
   const draftTextRev = useAtlasStore((s) => s.draftTextRev);
+  const draftEditRev = useAtlasStore((s) => s.draftEditRev);
   const diagnostics = useAtlasStore((s) => s.diagnostics);
   const draft = useAtlasStore((s) => s.draft);
   const selectedId = useAtlasStore((s) => s.selectedId);
@@ -24,10 +25,10 @@ export default function EditorPanel() {
   const [tab, setTab] = useState<Tab>('yaml');
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Text replaced from outside (template, import, share link) flows into the editor.
+  // Text replaced from outside (template, import, share link, canvas edits) flows into the editor.
   useEffect(() => {
     editor.current?.replace(useAtlasStore.getState().draftText);
-  }, [draftTextRev]);
+  }, [draftTextRev, draftEditRev]);
 
   useEffect(() => {
     editor.current?.showDiagnostics(diagnostics);
@@ -132,7 +133,7 @@ export default function EditorPanel() {
       {tab === 'yaml' && diagnostics.length > 0 && (
         <ul className="editor-issues">
           {diagnostics.map((d, i) => (
-            <li key={i} className={d.severity} onClick={() => editor.current?.reveal(d.from, d.to)}>
+            <li key={i} className={d.severity} onClick={() => editor.current?.reveal(d.from, d.to, true)}>
               <span className="issue-line">L{d.line}</span>
               {d.message}
             </li>

@@ -1,4 +1,4 @@
-import type { NodeType } from './types';
+import type { GroupKind, LayerId, NodeType } from './types';
 
 export interface NodeTypeInfo {
   label: string;
@@ -34,4 +34,42 @@ export const NODE_TYPES: Record<NodeType, NodeTypeInfo> = {
   'ci-cd': { label: 'CI/CD', glyph: '🔁', color: '#a78bfa', description: 'Builds, tests, deploys.' },
   registry: { label: 'Registry', glyph: '🏷️', color: '#a78bfa', description: 'Container images and charts.' },
   secrets: { label: 'Secrets', glyph: '🔐', color: '#a78bfa', description: 'Secrets and certificates management.' },
+};
+
+/** Layer a freshly added component lands in. Users can change it afterwards. */
+export const DEFAULT_NODE_LAYER: Record<NodeType, LayerId> = {
+  user: 'physical',
+  dns: 'network',
+  cdn: 'network',
+  waf: 'network',
+  'load-balancer': 'network',
+  ingress: 'services',
+  firewall: 'network',
+  bastion: 'network',
+  nat: 'network',
+  'k8s-control-plane': 'compute',
+  'k8s-node': 'compute',
+  service: 'services',
+  vm: 'compute',
+  database: 'data',
+  'db-proxy': 'data',
+  cache: 'data',
+  queue: 'data',
+  'object-storage': 'data',
+  search: 'data',
+  monitoring: 'platform',
+  logging: 'platform',
+  'ci-cd': 'platform',
+  registry: 'platform',
+  secrets: 'platform',
+};
+
+export const GROUP_KIND_INFO: Record<GroupKind, { label: string; layer: LayerId; glyph: string }> = {
+  region: { label: 'Region', layer: 'physical', glyph: '🗺️' },
+  datacenter: { label: 'Datacenter', layer: 'physical', glyph: '🏢' },
+  vpc: { label: 'VPC', layer: 'network', glyph: '🌐' },
+  subnet: { label: 'Subnet', layer: 'network', glyph: '▦' },
+  cluster: { label: 'Cluster', layer: 'compute', glyph: '☸️' },
+  namespace: { label: 'Namespace', layer: 'services', glyph: '📁' },
+  zone: { label: 'Zone / VM', layer: 'compute', glyph: '▢' },
 };

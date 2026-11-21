@@ -2,11 +2,13 @@ import { useStagedView } from '../store/useStagedView';
 import type { StageView } from '../dsl/stages';
 import { NODE_TYPES } from '../dsl/vocabulary';
 import { LAYERS } from '../dsl/types';
-import { useAtlasStore } from '../store/useAtlasStore';
+import { CUSTOM_ID, useAtlasStore } from '../store/useAtlasStore';
+import { Inspector } from './Inspector';
 
 export function DetailCard() {
   const selectedId = useAtlasStore((s) => s.selectedId);
   const select = useAtlasStore((s) => s.select);
+  const isDraft = useAtlasStore((s) => s.architectureId === CUSTOM_ID);
   const view = useStagedView();
   if (!view) return null;
   // Cards describe the selected stage: labels, products and "why" follow the overrides.
@@ -14,6 +16,9 @@ export function DetailCard() {
 
   const node = arch.nodes.find((n) => n.id === selectedId);
   const group = arch.groups.find((g) => g.id === selectedId);
+
+  // The user's own draft gets an editable card.
+  if (isDraft && (node || group)) return <Inspector />;
 
   if (!node && !group) {
     return (

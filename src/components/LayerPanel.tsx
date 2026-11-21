@@ -2,8 +2,11 @@ import { LAYERS } from '../dsl/types';
 import { useArchitecture } from '../store/useArchitecture';
 import { useAtlasStore } from '../store/useAtlasStore';
 import { TracePanel } from './TracePanel';
+import { Palette } from './Palette';
+import { CUSTOM_ID } from '../store/useAtlasStore';
 
 export function LayerPanel() {
+  const architectureId = useAtlasStore((s) => s.architectureId);
   const active = useAtlasStore((s) => s.activeLayers);
   const toggle = useAtlasStore((s) => s.toggleLayer);
   const setAll = useAtlasStore((s) => s.setAllLayers);
@@ -12,6 +15,7 @@ export function LayerPanel() {
 
   return (
     <aside className="panel layer-panel">
+      {architectureId === CUSTOM_ID && <Palette />}
       <div className="panel-title">
         Layers
         <span className="panel-actions">

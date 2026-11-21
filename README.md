@@ -15,10 +15,12 @@ Early but usable:
 - Stage slider: watch one product grow from a single server to a multi-AZ
   Kubernetes platform, with what changed and why at each step.
 - Step-by-step request tracing.
-- YAML editor with live diagram, inline errors, autocomplete, and share links.
+- Build your own: drag components from the palette, drop them into boxes,
+  connect them, and edit details in the inspector. Everything is also plain
+  YAML with live validation, autocomplete and share links.
   Open any gallery entry with "Edit a copy" or start from the template.
 
-Next: visual canvas editor, AI assistant.
+Next: AI assistant (text to architecture, questions about a diagram).
 
 ## Run
 

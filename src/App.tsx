@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { architectures } from './architectures';
-import { CUSTOM_ID, useAtlasStore } from './store/useAtlasStore';
+import { CUSTOM_ID, historyState, useAtlasStore } from './store/useAtlasStore';
 import { useArchitecture } from './store/useArchitecture';
 import { useDraftSync } from './store/useDraftSync';
 import { editCopy } from './store/draftActions';
@@ -19,6 +19,11 @@ export default function App() {
   const editorOpen = useAtlasStore((s) => s.editorOpen);
   const setEditorOpen = useAtlasStore((s) => s.setEditorOpen);
   const draftName = useAtlasStore((s) => s.draft?.name);
+  // Two primitive selectors: an object selector would re-render forever.
+  const canUndo = useAtlasStore((s) => historyState(s).canUndo);
+  const canRedo = useAtlasStore((s) => historyState(s).canRedo);
+  const undo = useAtlasStore((s) => s.undo);
+  const redo = useAtlasStore((s) => s.redo);
   const arch = useArchitecture();
 
   const isDraft = architectureId === CUSTOM_ID;
@@ -44,9 +49,19 @@ export default function App() {
           </optgroup>
         </select>
         {isDraft ? (
-          <button className="topbar-btn" onClick={() => setEditorOpen(!editorOpen)}>
-            {editorOpen ? 'Hide editor' : 'Show editor'}
-          </button>
+          <>
+            <button className="topbar-btn" onClick={() => setEditorOpen(!editorOpen)}>
+              {editorOpen ? 'Hide YAML' : 'Show YAML'}
+            </button>
+            <span className="topbar-group">
+              <button className="topbar-btn" onClick={undo} disabled={!canUndo} title="Undo canvas edit (Ctrl+Z)">
+                ↶
+              </button>
+              <button className="topbar-btn" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
+                ↷
+              </button>
+            </span>
+          </>
         ) : (
           arch && (
             <button className="topbar-btn" onClick={() => editCopy(arch)} title="Open this architecture in the editor as your own draft">

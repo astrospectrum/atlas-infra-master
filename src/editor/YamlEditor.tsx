@@ -12,8 +12,11 @@ import { atlasCompletion } from './completion';
 export interface YamlEditorHandle {
   /** Replace the whole document (load, import, format). Not added to undo as typing. */
   replace: (text: string) => void;
-  /** Select a range and scroll it into view. */
-  reveal: (from: number, to: number) => void;
+  /**
+   * Select a range and scroll it into view. `focus` moves keyboard focus into
+   * the editor; canvas selections must not, or Delete would edit the text.
+   */
+  reveal: (from: number, to: number, focus?: boolean) => void;
   showDiagnostics: (diagnostics: Diagnostic[]) => void;
 }
 
@@ -71,17 +74,28 @@ export function YamlEditor({ initialText, onChange, ref }: Props) {
   useImperativeHandle(ref, () => ({
     replace: (text) => {
       const v = view.current;
-      if (!v || v.state.doc.toString() === text) return;
-      v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } });
+      if (!v) return;
+      const old = v.state.doc.toString();
+      if (old === text) return;
+      // Replace only the span that differs, so the cursor and scroll position survive canvas edits.
+      let start = 0;
+      while (start < old.length && start < text.length && old[start] === text[start]) start++;
+      let endOld = old.length;
+      let endNew = text.length;
+      while (endOld > start && endNew > start && old[endOld - 1] === text[endNew - 1]) {
+        endOld--;
+        endNew--;
+      }
+      v.dispatch({ changes: { from: start, to: endOld, insert: text.slice(start, endNew) } });
     },
-    reveal: (from, to) => {
+    reveal: (from, to, focus = false) => {
       const v = view.current;
       if (!v) return;
       const len = v.state.doc.length;
       const a = Math.min(from, len);
       const b = Math.min(to, len);
       v.dispatch({ selection: { anchor: a, head: b }, effects: EditorView.scrollIntoView(a, { y: 'center' }) });
-      v.focus();
+      if (focus) v.focus();
     },
     showDiagnostics: (diagnostics) => {
       const v = view.current;
