@@ -43,7 +43,30 @@ export type NodeType =
 export const GROUP_KINDS = ['region', 'datacenter', 'vpc', 'subnet', 'cluster', 'namespace', 'zone'] as const;
 export type GroupKind = (typeof GROUP_KINDS)[number];
 
-export interface Group {
+/**
+ * One step of an architecture's evolution, e.g. "Single server, ~1k users".
+ * Items opt into stages with `since` / `until` and change per stage with `at`.
+ */
+export interface Stage {
+  id: string;
+  label: string;
+  /** Rough load this stage is built for, e.g. "~100k users". */
+  scale?: string;
+  /** What changed compared to the previous stage, and why. */
+  summary: string;
+}
+
+/** Visibility across stages. Both ends are inclusive; omitted means "from the start" / "to the end". */
+export interface StageScoped {
+  since?: string;
+  until?: string;
+}
+
+export type GroupOverride = Partial<Pick<Group, 'label' | 'parent' | 'meta' | 'why'>>;
+export type NodeOverride = Partial<Pick<InfraNode, 'label' | 'product' | 'replicas' | 'why' | 'group' | 'meta'>>;
+export type EdgeOverride = Partial<Pick<InfraEdge, 'label' | 'protocol' | 'why' | 'style'>>;
+
+export interface Group extends StageScoped {
   id: string;
   label: string;
   kind: GroupKind;
@@ -53,9 +76,11 @@ export interface Group {
   /** Free-form metadata rendered in the card (cidr, zone, az, ...). */
   meta?: Record<string, string>;
   why?: string;
+  /** Changes that take effect from the given stage id onwards. */
+  at?: Record<string, GroupOverride>;
 }
 
-export interface InfraNode {
+export interface InfraNode extends StageScoped {
   id: string;
   label: string;
   type: NodeType;
@@ -71,9 +96,11 @@ export interface InfraNode {
   meta?: Record<string, string>;
   /** Number of replicas / instances, rendered as a badge. */
   replicas?: number;
+  /** Changes that take effect from the given stage id onwards (moves, upgrades, scaling). */
+  at?: Record<string, NodeOverride>;
 }
 
-export interface InfraEdge {
+export interface InfraEdge extends StageScoped {
   id?: string;
   from: string;
   to: string;
@@ -84,6 +111,7 @@ export interface InfraEdge {
   why?: string;
   /** Dashed edges for async / replication / control traffic. */
   style?: 'solid' | 'dashed';
+  at?: Record<string, EdgeOverride>;
 }
 
 /** One hop of a request trace. Must match an existing edge (from → to). */
@@ -115,6 +143,8 @@ export interface Architecture {
   nodes: InfraNode[];
   edges: InfraEdge[];
   traces?: Trace[];
+  /** Optional evolution, smallest first. Without stages, everything is always visible. */
+  stages?: Stage[];
 }
 
 export const LAYERS: Record<LayerId, Layer> = {

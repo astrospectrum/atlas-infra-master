@@ -1,4 +1,5 @@
-import type { Architecture } from './types';
+import type { Architecture, StageScoped } from './types';
+import { architectureAt } from './stages';
 
 export type IssuePath = (string | number)[];
 
@@ -81,5 +82,89 @@ export function validateArchitecture(arch: Architecture): Issue[] {
     });
   });
 
+  validateStages(arch, groupIds, error, warn);
   return issues;
+}
+
+type Report = (message: string, path: IssuePath) => void;
+
+/** since / until / at must point at declared stages, and each stage must be consistent on its own. */
+function validateStages(arch: Architecture, groupIds: Set<string>, error: Report, warn: Report): void {
+  const stages = arch.stages ?? [];
+  const order = new Map<string, number>();
+  stages.forEach((st, i) => {
+    if (order.has(st.id)) error(`Duplicate stage id "${st.id}"`, ['stages', i, 'id']);
+    order.set(st.id, i);
+  });
+
+  let referenceErrors = 0;
+  const refError: Report = (message, path) => {
+    error(message, path);
+    referenceErrors++;
+  };
+  const checkScoped = (item: StageScoped & { at?: Record<string, unknown> }, base: IssuePath) => {
+    for (const key of ['since', 'until'] as const) {
+      const v = item[key];
+      if (v === undefined) continue;
+      if (stages.length === 0) refError(`"${key}" needs a stages list`, [...base, key]);
+      else if (!order.has(v)) refError(`Stage "${v}" does not exist`, [...base, key]);
+    }
+    if (item.since && item.until && (order.get(item.since) ?? 0) > (order.get(item.until) ?? 0)) {
+      refError(`"since" comes after "until"`, [...base, 'until']);
+    }
+    for (const stageId of Object.keys(item.at ?? {})) {
+      if (!order.has(stageId)) {
+        refError(stages.length ? `Stage "${stageId}" does not exist` : `"at" needs a stages list`, [...base, 'at', stageId]);
+      }
+    }
+  };
+  arch.groups.forEach((g, i) => {
+    checkScoped(g, ['groups', i]);
+    for (const [st, o] of Object.entries(g.at ?? {})) {
+      if (o.parent !== undefined && !groupIds.has(o.parent)) {
+        refError(`Parent group "${o.parent}" does not exist`, ['groups', i, 'at', st, 'parent']);
+      }
+    }
+  });
+  arch.nodes.forEach((n, i) => {
+    checkScoped(n, ['nodes', i]);
+    for (const [st, o] of Object.entries(n.at ?? {})) {
+      if (o.group !== undefined && !groupIds.has(o.group)) {
+        refError(`Group "${o.group}" does not exist`, ['nodes', i, 'at', st, 'group']);
+      }
+    }
+  });
+  arch.edges.forEach((e, i) => checkScoped(e, ['edges', i]));
+  if (stages.length === 0 || referenceErrors > 0) return;
+
+  // Which line set the value that is active at stage `index`? Points errors at the override, not the base.
+  const sourceOf = (item: { at?: Record<string, object> }, field: string, index: number, base: IssuePath): IssuePath => {
+    for (let k = index; k >= 0; k--) {
+      const patch = item.at?.[stages[k].id];
+      if (patch && field in patch) return [...base, 'at', stages[k].id, field];
+    }
+    return [...base, field];
+  };
+
+  const usableTraces = new Set<string>();
+  stages.forEach((st, index) => {
+    const view = architectureAt(arch, index);
+    const visibleGroups = new Set(view.groups.map((g) => g.id));
+    for (const g of view.groups) {
+      if (g.parent !== undefined && !visibleGroups.has(g.parent)) {
+        const i = arch.groups.findIndex((x) => x.id === g.id);
+        error(`In stage "${st.id}", parent "${g.parent}" is not present`, sourceOf(arch.groups[i], 'parent', index, ['groups', i]));
+      }
+    }
+    for (const n of view.nodes) {
+      if (n.group !== undefined && !visibleGroups.has(n.group)) {
+        const i = arch.nodes.findIndex((x) => x.id === n.id);
+        error(`In stage "${st.id}", group "${n.group}" is not present`, sourceOf(arch.nodes[i], 'group', index, ['nodes', i]));
+      }
+    }
+    for (const t of view.traces ?? []) usableTraces.add(t.id);
+  });
+  (arch.traces ?? []).forEach((t, i) => {
+    if (!usableTraces.has(t.id)) warn(`Trace "${t.id}" is not complete in any stage, so it is never shown`, ['traces', i, 'id']);
+  });
 }

@@ -24,6 +24,7 @@ const styleOptions: Completion[] = [
 interface Ids {
   groups: Completion[];
   nodes: Completion[];
+  stages: Completion[];
 }
 
 /** Collect ids from the current text; tolerate half-typed documents. */
@@ -35,10 +36,14 @@ function collectIds(text: string): Ids {
           .map((x) => ({ label: x.id, detail: typeof x.label === 'string' ? x.label : undefined, type }))
       : [];
   try {
-    const data = parse(text) as { groups?: unknown; nodes?: unknown } | null;
-    return { groups: pick(data?.groups, 'class'), nodes: pick(data?.nodes, 'variable') };
+    const data = parse(text) as { groups?: unknown; nodes?: unknown; stages?: unknown } | null;
+    return {
+      groups: pick(data?.groups, 'class'),
+      nodes: pick(data?.nodes, 'variable'),
+      stages: pick(data?.stages, 'constant'),
+    };
   } catch {
-    return { groups: [], nodes: [] };
+    return { groups: [], nodes: [], stages: [] };
   }
 }
 
@@ -53,7 +58,7 @@ export function atlasCompletion(ctx: CompletionContext): CompletionResult | null
   const inLayers = /layers\s*:\s*\[[^\]]*?([\w-]*)$/.exec(before);
   if (inLayers) return { from: ctx.pos - inLayers[1].length, options: layerOptions, validFor: /^[\w-]*$/ };
 
-  const m = /(?:^|[\s{,-])(type|layer|kind|group|parent|from|to|style)\s*:\s*([\w.:-]*)$/.exec(before);
+  const m = /(?:^|[\s{,-])(type|layer|kind|group|parent|from|to|style|since|until)\s*:\s*([\w.:-]*)$/.exec(before);
   if (!m) return null;
   const [, key, word] = m;
   if (!word && !ctx.explicit && !before.endsWith(' ')) return null;
@@ -71,6 +76,10 @@ export function atlasCompletion(ctx: CompletionContext): CompletionResult | null
       break;
     case 'style':
       options = styleOptions;
+      break;
+    case 'since':
+    case 'until':
+      options = collectIds(ctx.state.doc.toString()).stages;
       break;
     case 'group':
     case 'parent':

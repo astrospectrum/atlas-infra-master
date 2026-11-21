@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useArchitecture } from '../store/useArchitecture';
+import { useStagedView } from '../store/useStagedView';
 import { useAtlasStore } from '../store/useAtlasStore';
 
 const STEP_MS = 1600;
@@ -9,7 +9,8 @@ export function TracePanel() {
   const traceId = useAtlasStore((s) => s.traceId);
   const startTrace = useAtlasStore((s) => s.startTrace);
   const stopTrace = useAtlasStore((s) => s.stopTrace);
-  const arch = useArchitecture();
+  // Only traces that are complete in the current stage.
+  const arch = useStagedView()?.arch;
   const traces = arch?.traces ?? [];
   if (traces.length === 0) return null;
 
@@ -46,7 +47,8 @@ export function TraceBar() {
   const setPlaying = useAtlasStore((s) => s.setTracePlaying);
   const stopTrace = useAtlasStore((s) => s.stopTrace);
 
-  const arch = useArchitecture();
+  // Only traces that are complete in the current stage.
+  const arch = useStagedView()?.arch;
   const trace = arch?.traces?.find((t) => t.id === traceId);
   const total = trace?.steps.length ?? 0;
 

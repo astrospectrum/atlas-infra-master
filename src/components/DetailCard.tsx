@@ -1,4 +1,5 @@
-import { useArchitecture } from '../store/useArchitecture';
+import { useStagedView } from '../store/useStagedView';
+import type { StageView } from '../dsl/stages';
 import { NODE_TYPES } from '../dsl/vocabulary';
 import { LAYERS } from '../dsl/types';
 import { useAtlasStore } from '../store/useAtlasStore';
@@ -6,8 +7,10 @@ import { useAtlasStore } from '../store/useAtlasStore';
 export function DetailCard() {
   const selectedId = useAtlasStore((s) => s.selectedId);
   const select = useAtlasStore((s) => s.select);
-  const arch = useArchitecture();
-  if (!arch) return null;
+  const view = useStagedView();
+  if (!view) return null;
+  // Cards describe the selected stage: labels, products and "why" follow the overrides.
+  const arch = view.arch;
 
   const node = arch.nodes.find((n) => n.id === selectedId);
   const group = arch.groups.find((g) => g.id === selectedId);
@@ -22,6 +25,7 @@ export function DetailCard() {
             <span className="k">Scale</span> {arch.scale}
           </p>
         )}
+        {view.stage && <StageSummary view={view} />}
         <p className="muted small">Click a component or a group to see what it does and why it is there.</p>
       </aside>
     );
@@ -108,6 +112,48 @@ export function DetailCard() {
         </section>
       )}
     </aside>
+  );
+}
+
+function StageSummary({ view }: { view: StageView }) {
+  const { stage, index, stages, diff } = view;
+  if (!stage) return null;
+  return (
+    <section className="stage-card">
+      <h4>
+        Stage {index + 1} of {stages.length}
+      </h4>
+      <div className="stage-card-title">
+        {stage.label}
+        {stage.scale && <span className="stage-card-scale">{stage.scale}</span>}
+      </div>
+      <p>{stage.summary}</p>
+      {diff.addedNodes.length > 0 && (
+        <div className="stage-diff added">
+          <span className="k">Added</span>
+          {diff.addedNodes.map((n) => n.label).join(', ')}
+        </div>
+      )}
+      {diff.changedNodes.length > 0 && (
+        <div className="stage-diff changed">
+          <span className="k">Changed</span>
+          <ul>
+            {diff.changedNodes.map((c) => (
+              <li key={c.id}>
+                <b>{c.label}</b>: {c.details.join('; ')}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {diff.removedNodes.length > 0 && (
+        <div className="stage-diff removed">
+          <span className="k">Removed</span>
+          {diff.removedNodes.map((n) => n.label).join(', ')}
+        </div>
+      )}
+      {index < stages.length - 1 && <p className="muted small">Press → or use the stage bar to see what breaks next.</p>}
+    </section>
   );
 }
 

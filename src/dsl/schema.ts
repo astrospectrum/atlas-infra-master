@@ -39,6 +39,33 @@ const layer = z.enum(LAYER_IDS, { error: enumError('layer', LAYER_IDS) });
 // YAML turns "version: 1.31" into a number; metadata is always displayed as text.
 const meta = z.record(z.string(), z.coerce.string()).optional();
 
+const scoped = { since: id.optional(), until: id.optional() };
+
+const groupOverride = z.strictObject({
+  label: z.string().optional(),
+  parent: id.optional(),
+  meta,
+  why: z.string().optional(),
+});
+
+const nodeOverride = z.strictObject({
+  label: z.string().optional(),
+  product: z.coerce.string().optional(),
+  replicas: z.number().int().positive().optional(),
+  why: z.string().optional(),
+  group: id.optional(),
+  meta,
+});
+
+const edgeStyle = z.enum(['solid', 'dashed'], { error: enumError('style', ['solid', 'dashed']) });
+
+const edgeOverride = z.strictObject({
+  label: z.coerce.string().optional(),
+  protocol: z.coerce.string().optional(),
+  why: z.string().optional(),
+  style: edgeStyle.optional(),
+});
+
 const group = z.strictObject({
   id,
   label: z.string(),
@@ -47,6 +74,8 @@ const group = z.strictObject({
   parent: id.optional(),
   meta,
   why: z.string().optional(),
+  ...scoped,
+  at: z.record(id, groupOverride).optional(),
 });
 
 const node = z.strictObject({
@@ -60,6 +89,8 @@ const node = z.strictObject({
   alternatives: z.array(z.coerce.string()).optional(),
   meta,
   replicas: z.number().int().positive().optional(),
+  ...scoped,
+  at: z.record(id, nodeOverride).optional(),
 });
 
 const edge = z.strictObject({
@@ -70,7 +101,16 @@ const edge = z.strictObject({
   protocol: z.coerce.string().optional(),
   layer,
   why: z.string().optional(),
-  style: z.enum(['solid', 'dashed'], { error: enumError('style', ['solid', 'dashed']) }).optional(),
+  style: edgeStyle.optional(),
+  ...scoped,
+  at: z.record(id, edgeOverride).optional(),
+});
+
+const stage = z.strictObject({
+  id,
+  label: z.string(),
+  scale: z.coerce.string().optional(),
+  summary: z.string().default(''),
 });
 
 const traceStep = z.strictObject({ from: id, to: id, note: z.string() });
@@ -94,6 +134,7 @@ export const architectureSchema = z.strictObject({
   nodes: z.array(node).default([]),
   edges: z.array(edge).default([]),
   traces: z.array(trace).optional(),
+  stages: z.array(stage).optional(),
 });
 
 export type ArchitectureInput = z.infer<typeof architectureSchema>;

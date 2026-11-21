@@ -168,6 +168,7 @@ export const BLANK_TEMPLATE = `# Atlas Infra architecture (DSL v0)
 # nodes   components; every node needs id, label, type, layer, and a "why"
 # edges   connections between nodes (from, to, layer); style: dashed for async or secondary traffic
 # traces  optional step-by-step request paths that follow edges
+# stages  optional evolution: add since / until / at to items (see "Scaling a web app" in the gallery)
 #
 # Press Ctrl+Space after "type:", "layer:", "kind:", "group:", "from:" or "to:" for suggestions.
 

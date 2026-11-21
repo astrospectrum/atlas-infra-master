@@ -11,12 +11,14 @@ path from a browser to a pod actually is.
 
 Early but usable:
 
-- Gallery of three reference architectures with layer toggles and component cards.
+- Gallery of reference architectures with layer toggles and component cards.
+- Stage slider: watch one product grow from a single server to a multi-AZ
+  Kubernetes platform, with what changed and why at each step.
 - Step-by-step request tracing.
 - YAML editor with live diagram, inline errors, autocomplete, and share links.
   Open any gallery entry with "Edit a copy" or start from the template.
 
-Next: scale slider, visual canvas editor, AI assistant.
+Next: visual canvas editor, AI assistant.
 
 ## Run
 

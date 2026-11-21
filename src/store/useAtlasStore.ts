@@ -17,6 +17,10 @@ interface AtlasState {
   setAllLayers: (layers: LayerId[]) => void;
   select: (id: string | null) => void;
 
+  /** Index into the current architecture's stages (0 when it has none). */
+  stageIndex: number;
+  setStage: (index: number) => void;
+
   /** Request tracing. */
   traceId: string | null;
   traceStep: number;
@@ -55,6 +59,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
   architectureId: first.id,
   activeLayers: new Set(first.layers),
   selectedId: null,
+  stageIndex: 0,
   traceId: null,
   traceStep: 0,
   tracePlaying: false,
@@ -73,6 +78,7 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
       architectureId: id,
       activeLayers: new Set(arch?.layers ?? []),
       selectedId: null,
+      stageIndex: 0,
       traceId: null,
       traceStep: 0,
       tracePlaying: false,
@@ -89,6 +95,9 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
   setAllLayers: (layers) => set({ activeLayers: new Set(layers) }),
 
   select: (id) => set({ selectedId: id }),
+
+  // A trace belongs to one stage's topology, so changing stage stops it.
+  setStage: (index) => set({ stageIndex: index, traceId: null, traceStep: 0, tracePlaying: false }),
 
   startTrace: (id) => set({ traceId: id, traceStep: 0, tracePlaying: true, selectedId: null }),
   stopTrace: () => set({ traceId: null, traceStep: 0, tracePlaying: false }),
@@ -118,6 +127,8 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
       const trace = arch.traces?.find((t) => t.id === s.traceId);
       if (s.traceId && !trace) Object.assign(patch, { traceId: null, traceStep: 0, tracePlaying: false });
       else if (trace) patch.traceStep = Math.min(s.traceStep, trace.steps.length - 1);
+      const stageCount = arch.stages?.length ?? 0;
+      if (s.stageIndex >= stageCount) patch.stageIndex = Math.max(0, stageCount - 1);
       const ids = new Set([...arch.nodes.map((n) => n.id), ...arch.groups.map((g) => g.id)]);
       if (s.selectedId && !ids.has(s.selectedId)) patch.selectedId = null;
     }
