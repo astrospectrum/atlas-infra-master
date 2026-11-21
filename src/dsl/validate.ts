@@ -23,5 +23,12 @@ export function validateArchitecture(arch: Architecture): string[] {
     if (!nodeIds.has(e.from)) errors.push(`edge ${e.from}->${e.to}: source missing`);
     if (!nodeIds.has(e.to)) errors.push(`edge ${e.from}->${e.to}: target missing`);
   }
+  const edgeKeys = new Set(arch.edges.map((e) => `${e.from}->${e.to}`));
+  for (const t of arch.traces ?? []) {
+    if (t.steps.length === 0) errors.push(`trace ${t.id}: has no steps`);
+    for (const st of t.steps) {
+      if (!edgeKeys.has(`${st.from}->${st.to}`)) errors.push(`trace ${t.id}: no edge ${st.from}->${st.to}`);
+    }
+  }
   return errors;
 }

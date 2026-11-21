@@ -1,6 +1,7 @@
 import { LAYERS } from '../dsl/types';
 import { getArchitecture } from '../architectures';
 import { useAtlasStore } from '../store/useAtlasStore';
+import { TracePanel } from './TracePanel';
 
 export function LayerPanel() {
   const architectureId = useAtlasStore((s) => s.architectureId);
@@ -30,6 +31,7 @@ export function LayerPanel() {
           </label>
         );
       })}
+      <TracePanel />
     </aside>
   );
 }

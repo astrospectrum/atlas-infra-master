@@ -85,6 +85,22 @@ export interface InfraEdge {
   style?: 'solid' | 'dashed';
 }
 
+/** One hop of a request trace. Must match an existing edge (from → to). */
+export interface TraceStep {
+  from: string;
+  to: string;
+  /** What happens at this hop, shown while the step is active. */
+  note: string;
+}
+
+/** A named path through the architecture, e.g. "Page load" or "Background job". */
+export interface Trace {
+  id: string;
+  name: string;
+  description?: string;
+  steps: TraceStep[];
+}
+
 export interface Architecture {
   id: string;
   name: string;
@@ -97,6 +113,7 @@ export interface Architecture {
   groups: Group[];
   nodes: InfraNode[];
   edges: InfraEdge[];
+  traces?: Trace[];
 }
 
 export const LAYERS: Record<LayerId, Layer> = {

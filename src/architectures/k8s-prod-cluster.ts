@@ -339,4 +339,47 @@ export const k8sProdCluster: Architecture = {
     { from: 'pool-app', to: 'nat', label: 'egress', layer: 'network', style: 'dashed', why: 'Outbound internet for updates and webhooks.' },
     { from: 'vault', to: 'api', label: 'inject secrets', layer: 'platform', style: 'dashed', why: 'Sidecar/CSI injects DB credentials into pods.' },
   ],
+
+  traces: [
+    {
+      id: 'page-load',
+      name: 'Page load',
+      description: 'A browser opens app.example.com and gets a server-rendered page.',
+      steps: [
+        { from: 'user', to: 'dns', note: 'Browser resolves app.example.com. The answer is the HAProxy VIP, with a short TTL so the record can be repointed quickly.' },
+        { from: 'user', to: 'haproxy', note: 'TLS handshake starts with whichever HAProxy node currently holds the VIP. keepalived moves the VIP if that node dies.' },
+        { from: 'haproxy', to: 'ingress', note: 'HAProxy works in TCP mode: it cannot see the HTTP request, it just forwards the encrypted stream to one of the ingress pods via a NodePort.' },
+        { from: 'ingress', to: 'web', note: 'ingress-nginx terminates TLS with the cert-manager certificate, reads the Host header and routes to the web service.' },
+        { from: 'web', to: 'api', note: 'Server-side rendering needs data, so web calls the API over the cluster network using its service DNS name.' },
+        { from: 'api', to: 'redis', note: 'API checks the session cookie against Redis and increments the rate-limit counter.' },
+        { from: 'api', to: 'pgbouncer', note: 'API borrows a pooled connection. Hundreds of pods share a few dozen real PostgreSQL connections.' },
+        { from: 'pgbouncer', to: 'pg', note: 'PgBouncer forwards the query to the current Patroni leader. The response travels the same path back to the browser.' },
+      ],
+    },
+    {
+      id: 'background-job',
+      name: 'Background job',
+      description: 'A user action triggers slow work that must not block the request.',
+      steps: [
+        { from: 'user', to: 'haproxy', note: 'User clicks "export report". The request enters through the VIP as usual.' },
+        { from: 'haproxy', to: 'ingress', note: 'TCP passthrough to ingress.' },
+        { from: 'ingress', to: 'api', note: 'Path /api/exports is routed straight to the API.' },
+        { from: 'api', to: 'kafka', note: 'API writes an "export.requested" event to Kafka and immediately answers 202 Accepted. The user is not kept waiting.' },
+        { from: 'kafka', to: 'worker', note: 'A worker in the consumer group picks up the event. If the worker crashes, the offset is not committed and another worker retries.' },
+        { from: 'worker', to: 'pgbouncer', note: 'Worker runs the heavy report query through the pooler.' },
+        { from: 'pgbouncer', to: 'pg', note: 'Query executes on PostgreSQL. In bigger setups this would be routed to a read replica.' },
+        { from: 'api', to: 'minio', note: 'The finished file is uploaded to object storage and the user is notified with a download link.' },
+      ],
+    },
+    {
+      id: 'deploy',
+      name: 'Deploy',
+      description: 'A merged commit becomes running pods without anyone touching kubectl.',
+      steps: [
+        { from: 'argocd', to: 'cp', note: 'CI built and pushed an image, then bumped the tag in the git manifests. Argo CD notices the drift and applies the new Deployment to the API server.' },
+        { from: 'pool-app', to: 'harbor', note: 'The scheduler places new pods on app nodes, which pull the image from the private registry. Harbor already scanned it for CVEs.' },
+        { from: 'vault', to: 'api', note: 'As pods start, DB credentials are injected from Vault. Rolling update keeps old pods until new ones pass readiness probes.' },
+      ],
+    },
+  ],
 };

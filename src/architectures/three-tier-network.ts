@@ -224,4 +224,37 @@ export const threeTierNetwork: Architecture = {
     { from: 'bastion', to: 'app-a', label: 'ssh', protocol: 'tcp/22', layer: 'network', style: 'dashed', why: 'Operators jump from the bastion into private hosts.' },
     { from: 'bastion', to: 'db-a', label: 'ssh', protocol: 'tcp/22', layer: 'network', style: 'dashed' },
   ],
+
+  traces: [
+    {
+      id: 'inbound',
+      name: 'Inbound request',
+      description: 'How a packet crosses the three tiers.',
+      steps: [
+        { from: 'user', to: 'igw', note: 'The packet arrives at the internet gateway, the only entry to the VPC. Destination is the load balancer\'s public IP.' },
+        { from: 'igw', to: 'alb', note: 'Routed into a public subnet. The LB security group accepts 443 from 0.0.0.0/0.' },
+        { from: 'alb', to: 'app-a', note: 'LB picks a healthy target in private-a. The app security group accepts 8080 only from the LB security group, not from the internet.' },
+        { from: 'app-a', to: 'cache-a', note: 'Cache hit check inside the private tier.' },
+        { from: 'app-a', to: 'db-a', note: 'Query crosses into the isolated tier. The DB security group allows 5432 only from the private subnets. There is no route from here to the internet.' },
+      ],
+    },
+    {
+      id: 'egress',
+      name: 'Outbound update',
+      description: 'A private instance downloads a package without being reachable from outside.',
+      steps: [
+        { from: 'app-a', to: 'nat-a', note: 'private-a route table: 0.0.0.0/0 → NAT-a. The instance has no public IP of its own.' },
+        { from: 'nat-a', to: 'igw', note: 'NAT rewrites the source to its own public IP and sends it out through the internet gateway. Return traffic comes back only because NAT remembers the connection.' },
+      ],
+    },
+    {
+      id: 'ssh',
+      name: 'Operator SSH',
+      description: 'The only way a human reaches a private host.',
+      steps: [
+        { from: 'bastion', to: 'app-a', note: 'Operator connects to the bastion (port 22 open only to the office IP), then jumps to the app instance over the private network.' },
+        { from: 'bastion', to: 'db-a', note: 'Same jump into the isolated tier for database maintenance. Nothing else can SSH there.' },
+      ],
+    },
+  ],
 };

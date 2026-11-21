@@ -181,4 +181,29 @@ export const simpleWebApp: Architecture = {
     { from: 'monitoring', to: 'nginx', label: 'probe', protocol: 'https/443', layer: 'platform', style: 'dashed' },
     { from: 'ci', to: 'fw', label: 'ssh deploy', protocol: 'tcp/22', layer: 'platform', style: 'dashed', why: 'CI runner IP is allow-listed on port 22.' },
   ],
+
+  traces: [
+    {
+      id: 'page-load',
+      name: 'Page load',
+      description: 'The whole path from browser to database on a two-VM setup.',
+      steps: [
+        { from: 'user', to: 'dns', note: 'Browser resolves the domain to the public IP of app-1.' },
+        { from: 'user', to: 'fw', note: 'Packet hits the provider firewall. Port 443 is allowed from anywhere, so it passes.' },
+        { from: 'fw', to: 'nginx', note: 'nginx terminates TLS with the Let\'s Encrypt certificate. Static files are served right here without touching the app.' },
+        { from: 'nginx', to: 'app', note: 'Dynamic requests are proxied to the app on localhost:8000. nginx also adds X-Forwarded-For so the app knows the real client IP.' },
+        { from: 'app', to: 'redis', note: 'Session lookup in Redis on the same VM.' },
+        { from: 'app', to: 'pg', note: 'Query goes over the private network to db-1. The DB never sees the public internet.' },
+      ],
+    },
+    {
+      id: 'nightly-backup',
+      name: 'Nightly backup',
+      description: 'What protects the data when a VM disappears.',
+      steps: [
+        { from: 'pg', to: 'pg-replica', note: 'All day long, WAL streams to db-2, keeping it seconds behind the primary.' },
+        { from: 'pg', to: 's3', note: 'At 02:00 pgBackRest takes a base backup and uploads it. WAL segments are archived continuously, so recovery to any point in time is possible.' },
+      ],
+    },
+  ],
 };
