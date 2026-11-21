@@ -1,34 +1,85 @@
 import type { Architecture } from './types';
 
-/** Returns a list of problems; empty means the architecture is consistent. */
-export function validateArchitecture(arch: Architecture): string[] {
-  const errors: string[] = [];
-  const layers = new Set(arch.layers);
-  const groupIds = new Set(arch.groups.map((g) => g.id));
-  const nodeIds = new Set(arch.nodes.map((n) => n.id));
+export type IssuePath = (string | number)[];
 
-  for (const g of arch.groups) {
-    if (!layers.has(g.layer)) errors.push(`group ${g.id}: layer ${g.layer} not declared`);
-    if (g.parent && !groupIds.has(g.parent)) errors.push(`group ${g.id}: parent ${g.parent} missing`);
-    if (g.parent === g.id) errors.push(`group ${g.id}: is its own parent`);
-  }
-  for (const n of arch.nodes) {
-    if (!layers.has(n.layer)) errors.push(`node ${n.id}: layer ${n.layer} not declared`);
-    if (n.group && !groupIds.has(n.group)) errors.push(`node ${n.id}: group ${n.group} missing`);
-    if (groupIds.has(n.id)) errors.push(`node ${n.id}: id collides with a group`);
-    if (!n.why) errors.push(`node ${n.id}: missing why`);
-  }
-  for (const e of arch.edges) {
-    if (!layers.has(e.layer)) errors.push(`edge ${e.from}->${e.to}: layer ${e.layer} not declared`);
-    if (!nodeIds.has(e.from)) errors.push(`edge ${e.from}->${e.to}: source missing`);
-    if (!nodeIds.has(e.to)) errors.push(`edge ${e.from}->${e.to}: target missing`);
-  }
-  const edgeKeys = new Set(arch.edges.map((e) => `${e.from}->${e.to}`));
-  for (const t of arch.traces ?? []) {
-    if (t.steps.length === 0) errors.push(`trace ${t.id}: has no steps`);
-    for (const st of t.steps) {
-      if (!edgeKeys.has(`${st.from}->${st.to}`)) errors.push(`trace ${t.id}: no edge ${st.from}->${st.to}`);
+export interface Issue {
+  severity: 'error' | 'warning';
+  message: string;
+  /** Path into the architecture document, e.g. ['nodes', 3, 'group']. */
+  path: IssuePath;
+}
+
+/**
+ * Semantic checks that a schema cannot express: references between items,
+ * duplicate ids, parent cycles, undeclared layers, traces that follow edges.
+ * Errors make the architecture unrenderable; warnings are advice.
+ */
+export function validateArchitecture(arch: Architecture): Issue[] {
+  const issues: Issue[] = [];
+  const error = (message: string, path: IssuePath) => issues.push({ severity: 'error', message, path });
+  const warn = (message: string, path: IssuePath) => issues.push({ severity: 'warning', message, path });
+
+  const layers = new Set(arch.layers);
+  const groupIds = new Set<string>();
+  const nodeIds = new Set<string>();
+
+  arch.groups.forEach((g, i) => {
+    if (groupIds.has(g.id)) error(`Duplicate group id "${g.id}"`, ['groups', i, 'id']);
+    groupIds.add(g.id);
+  });
+  arch.nodes.forEach((n, i) => {
+    if (nodeIds.has(n.id)) error(`Duplicate node id "${n.id}"`, ['nodes', i, 'id']);
+    if (groupIds.has(n.id)) error(`Node id "${n.id}" is already used by a group`, ['nodes', i, 'id']);
+    nodeIds.add(n.id);
+  });
+
+  const parentOf = new Map(arch.groups.map((g) => [g.id, g.parent]));
+  arch.groups.forEach((g, i) => {
+    if (!layers.has(g.layer)) error(`Layer "${g.layer}" is not listed in layers`, ['groups', i, 'layer']);
+    if (g.parent !== undefined) {
+      if (!groupIds.has(g.parent)) error(`Parent group "${g.parent}" does not exist`, ['groups', i, 'parent']);
+      // Walk up the chain; revisiting a group means a cycle.
+      const seen = new Set([g.id]);
+      let cur: string | undefined = g.parent;
+      while (cur !== undefined && groupIds.has(cur)) {
+        if (seen.has(cur)) {
+          error(`Group "${g.id}" is inside itself (parent cycle)`, ['groups', i, 'parent']);
+          break;
+        }
+        seen.add(cur);
+        cur = parentOf.get(cur);
+      }
     }
-  }
-  return errors;
+  });
+
+  arch.nodes.forEach((n, i) => {
+    if (!layers.has(n.layer)) error(`Layer "${n.layer}" is not listed in layers`, ['nodes', i, 'layer']);
+    if (n.group !== undefined && !groupIds.has(n.group)) {
+      error(`Group "${n.group}" does not exist`, ['nodes', i, 'group']);
+    }
+    if (!n.why) warn(`Node "${n.id}" has no "why": explain why it is here`, ['nodes', i]);
+  });
+
+  const refError = (id: string, path: IssuePath) =>
+    groupIds.has(id)
+      ? error(`"${id}" is a group; edges connect nodes`, path)
+      : error(`Node "${id}" does not exist`, path);
+
+  arch.edges.forEach((e, i) => {
+    if (!layers.has(e.layer)) error(`Layer "${e.layer}" is not listed in layers`, ['edges', i, 'layer']);
+    if (!nodeIds.has(e.from)) refError(e.from, ['edges', i, 'from']);
+    if (!nodeIds.has(e.to)) refError(e.to, ['edges', i, 'to']);
+  });
+
+  const edgeKeys = new Set(arch.edges.map((e) => `${e.from}->${e.to}`));
+  (arch.traces ?? []).forEach((t, ti) => {
+    if (t.steps.length === 0) error(`Trace "${t.id}" has no steps`, ['traces', ti, 'steps']);
+    t.steps.forEach((st, si) => {
+      if (!edgeKeys.has(`${st.from}->${st.to}`)) {
+        error(`No edge ${st.from} → ${st.to}; trace steps must follow edges`, ['traces', ti, 'steps', si]);
+      }
+    });
+  });
+
+  return issues;
 }

@@ -1,13 +1,12 @@
-import { getArchitecture } from '../architectures';
+import { useArchitecture } from '../store/useArchitecture';
 import { NODE_TYPES } from '../dsl/vocabulary';
 import { LAYERS } from '../dsl/types';
 import { useAtlasStore } from '../store/useAtlasStore';
 
 export function DetailCard() {
-  const architectureId = useAtlasStore((s) => s.architectureId);
   const selectedId = useAtlasStore((s) => s.selectedId);
   const select = useAtlasStore((s) => s.select);
-  const arch = getArchitecture(architectureId);
+  const arch = useArchitecture();
   if (!arch) return null;
 
   const node = arch.nodes.find((n) => n.id === selectedId);

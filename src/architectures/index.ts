@@ -7,11 +7,14 @@ import { threeTierNetwork } from './three-tier-network';
 /** Ordered from smallest to largest so the gallery reads as an evolution. */
 export const architectures: Architecture[] = [simpleWebApp, k8sProdCluster, threeTierNetwork];
 
-// Fail loudly in development when an architecture references unknown ids.
+// Gallery entries must be clean: in development, warnings fail as hard as errors.
 if (import.meta.env.DEV) {
   for (const arch of architectures) {
-    const errors = validateArchitecture(arch);
-    if (errors.length) throw new Error(`Invalid architecture ${arch.id}:\n${errors.join('\n')}`);
+    const issues = validateArchitecture(arch);
+    if (issues.length) {
+      const lines = issues.map((i) => `${i.severity} at ${i.path.join('.')}: ${i.message}`);
+      throw new Error(`Invalid architecture ${arch.id}:\n${lines.join('\n')}`);
+    }
   }
 }
 

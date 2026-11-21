@@ -40,7 +40,8 @@ export type NodeType =
   | 'registry'
   | 'secrets';
 
-export type GroupKind = 'region' | 'datacenter' | 'vpc' | 'subnet' | 'cluster' | 'namespace' | 'zone';
+export const GROUP_KINDS = ['region', 'datacenter', 'vpc', 'subnet', 'cluster', 'namespace', 'zone'] as const;
+export type GroupKind = (typeof GROUP_KINDS)[number];
 
 export interface Group {
   id: string;

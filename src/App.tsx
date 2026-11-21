@@ -1,13 +1,28 @@
+import { lazy, Suspense } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { architectures } from './architectures';
-import { useAtlasStore } from './store/useAtlasStore';
+import { CUSTOM_ID, useAtlasStore } from './store/useAtlasStore';
+import { useArchitecture } from './store/useArchitecture';
+import { useDraftSync } from './store/useDraftSync';
+import { editCopy } from './store/draftActions';
 import { Canvas } from './components/Canvas';
 import { LayerPanel } from './components/LayerPanel';
 import { DetailCard } from './components/DetailCard';
 
+// CodeMirror is only needed once someone opens the editor.
+const EditorPanel = lazy(() => import('./editor/EditorPanel'));
+
 export default function App() {
+  useDraftSync();
   const architectureId = useAtlasStore((s) => s.architectureId);
   const setArchitecture = useAtlasStore((s) => s.setArchitecture);
+  const editorOpen = useAtlasStore((s) => s.editorOpen);
+  const setEditorOpen = useAtlasStore((s) => s.setEditorOpen);
+  const draftName = useAtlasStore((s) => s.draft?.name);
+  const arch = useArchitecture();
+
+  const isDraft = architectureId === CUSTOM_ID;
+  const showEditor = isDraft && editorOpen;
 
   return (
     <div className="app">
@@ -17,22 +32,44 @@ export default function App() {
           Atlas Infra
         </div>
         <select value={architectureId} onChange={(e) => setArchitecture(e.target.value)}>
-          {architectures.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <optgroup label="Gallery">
+            {architectures.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Yours">
+            <option value={CUSTOM_ID}>✎ {draftName ?? 'My draft'}</option>
+          </optgroup>
         </select>
+        {isDraft ? (
+          <button className="topbar-btn" onClick={() => setEditorOpen(!editorOpen)}>
+            {editorOpen ? 'Hide editor' : 'Show editor'}
+          </button>
+        ) : (
+          arch && (
+            <button className="topbar-btn" onClick={() => editCopy(arch)} title="Open this architecture in the editor as your own draft">
+              ✎ Edit a copy
+            </button>
+          )
+        )}
         <a className="gh" href="https://github.com" target="_blank" rel="noreferrer">
           open source · MIT
         </a>
       </header>
-      <main className="layout">
+      <main className={`layout${showEditor ? ' with-editor' : ''}`}>
         <LayerPanel />
         <ReactFlowProvider>
           <Canvas />
         </ReactFlowProvider>
-        <DetailCard />
+        {showEditor ? (
+          <Suspense fallback={<aside className="editor-panel muted">Loading editor…</aside>}>
+            <EditorPanel />
+          </Suspense>
+        ) : (
+          <DetailCard />
+        )}
       </main>
     </div>
   );

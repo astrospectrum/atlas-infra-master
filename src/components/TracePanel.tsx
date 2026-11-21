@@ -1,16 +1,15 @@
 import { useEffect } from 'react';
-import { getArchitecture } from '../architectures';
+import { useArchitecture } from '../store/useArchitecture';
 import { useAtlasStore } from '../store/useAtlasStore';
 
 const STEP_MS = 1600;
 
 /** Trace picker (left panel) and playback controls. */
 export function TracePanel() {
-  const architectureId = useAtlasStore((s) => s.architectureId);
   const traceId = useAtlasStore((s) => s.traceId);
   const startTrace = useAtlasStore((s) => s.startTrace);
   const stopTrace = useAtlasStore((s) => s.stopTrace);
-  const arch = getArchitecture(architectureId);
+  const arch = useArchitecture();
   const traces = arch?.traces ?? [];
   if (traces.length === 0) return null;
 
@@ -40,7 +39,6 @@ export function TracePanel() {
 
 /** Step bar shown over the canvas while a trace is active. Owns the autoplay timer. */
 export function TraceBar() {
-  const architectureId = useAtlasStore((s) => s.architectureId);
   const traceId = useAtlasStore((s) => s.traceId);
   const step = useAtlasStore((s) => s.traceStep);
   const playing = useAtlasStore((s) => s.tracePlaying);
@@ -48,7 +46,7 @@ export function TraceBar() {
   const setPlaying = useAtlasStore((s) => s.setTracePlaying);
   const stopTrace = useAtlasStore((s) => s.stopTrace);
 
-  const arch = getArchitecture(architectureId);
+  const arch = useArchitecture();
   const trace = arch?.traces?.find((t) => t.id === traceId);
   const total = trace?.steps.length ?? 0;
 
@@ -62,8 +60,9 @@ export function TraceBar() {
     return () => window.clearInterval(id);
   }, [playing, trace, total, setStep, setPlaying]);
 
-  if (!trace) return null;
-  const s = trace.steps[step];
+  // The draft can lose steps while a trace is playing; never index past the end.
+  const s = trace?.steps[Math.min(step, total - 1)];
+  if (!trace || !s) return null;
   const label = (id: string) => arch?.nodes.find((n) => n.id === id)?.label ?? id;
 
   return (

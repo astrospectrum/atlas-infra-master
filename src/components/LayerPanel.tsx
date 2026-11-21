@@ -1,14 +1,13 @@
 import { LAYERS } from '../dsl/types';
-import { getArchitecture } from '../architectures';
+import { useArchitecture } from '../store/useArchitecture';
 import { useAtlasStore } from '../store/useAtlasStore';
 import { TracePanel } from './TracePanel';
 
 export function LayerPanel() {
-  const architectureId = useAtlasStore((s) => s.architectureId);
   const active = useAtlasStore((s) => s.activeLayers);
   const toggle = useAtlasStore((s) => s.toggleLayer);
   const setAll = useAtlasStore((s) => s.setAllLayers);
-  const arch = getArchitecture(architectureId);
+  const arch = useArchitecture();
   if (!arch) return null;
 
   return (
@@ -16,8 +15,8 @@ export function LayerPanel() {
       <div className="panel-title">
         Layers
         <span className="panel-actions">
-          <button onClick={() => setAll(true)}>all</button>
-          <button onClick={() => setAll(false)}>none</button>
+          <button onClick={() => setAll(arch.layers)}>all</button>
+          <button onClick={() => setAll([])}>none</button>
         </span>
       </div>
       {arch.layers.map((id) => {
