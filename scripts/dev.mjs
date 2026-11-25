@@ -15,7 +15,7 @@ if (build.status !== 0) {
   process.exit(build.status ?? 1);
 }
 
-const children = [
+const children = [           
   spawn(pnpmCmd, ['--filter', '@atlas/api', 'dev'], {
     cwd: root,
     stdio: 'inherit',
