@@ -5,12 +5,12 @@
   "buildCommand": "pnpm build && ([ -d apps/web/dist ] && rm -rf dist && cp -r apps/web/dist dist || true)",
   "outputDirectory": "dist",
   "functions": {
-    "api/index.ts": {
+    "apps/api/vercel-handler.ts": {
       "maxDuration": 30
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/api/(.*)", "destination": "/apps/api/vercel-handler" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
