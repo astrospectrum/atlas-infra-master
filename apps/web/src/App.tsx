@@ -14,6 +14,7 @@ import { CompanyDrawer } from './components/CompanyDrawer';
 import { DetailCard } from './components/DetailCard';
 import { SaveArchitectureModal } from './components/SaveArchitectureModal';
 import { WorkbenchSidebar } from './components/WorkbenchSidebar';
+import { AtlasExperience } from './atlas/AtlasExperience';
 
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
@@ -28,13 +29,25 @@ export default function App() {
   const draftText = useAtlasStore((s) => s.draftText);
   const selectedId = useAtlasStore((s) => s.selectedId);
   const select = useAtlasStore((s) => s.select);
+  const setArchitecture = useAtlasStore((s) => s.setArchitecture);
   const setNotice = useAtlasStore((s) => s.setNotice);
   const stopTrace = useAtlasStore((s) => s.stopTrace);
   const cloudArchitectures = useAtlasStore((s) => s.cloudArchitectures);
 
   const arch = useArchitecture();
 
+  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint'>(() =>
+    window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas',
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [companyDrawerOpen, setCompanyDrawerOpen] = useState(false);
   const [saveModal, setSaveModal] = useState<{ open: boolean; mode: 'create' | 'settings' }>({
     open: false,
@@ -92,6 +105,22 @@ export default function App() {
       setNotice('Unable to copy link to clipboard');
     }
   };
+
+  if (viewMode === 'atlas') {
+    return (
+      <AtlasExperience
+        onEnterBlueprint={(blueprintArchId) => {
+          if (blueprintArchId) {
+            setArchitecture(blueprintArchId);
+          }
+          if (!window.location.pathname.startsWith('/dashboard')) {
+            window.history.pushState(null, '', '/dashboard');
+          }
+          setViewMode('blueprint');
+        }}
+      />
+    );
+  }
 
   return (
     <div className={`workbench-app mode-${appMode}`}>

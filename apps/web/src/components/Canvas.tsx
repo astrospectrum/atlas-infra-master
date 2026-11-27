@@ -16,6 +16,7 @@ import { isDraftBackedState, useAtlasStore } from '../store/useAtlasStore';
 import { useStagedView } from '../store/useStagedView';
 import { filterByLayers } from '../layout/filter';
 import { layoutGraph, type AtlasEdge, type AtlasNode } from '../layout/elk';
+import { validateConnection, type ConnectionValidation } from '../layout/connectionRules';
 import { InfraNodeView } from './InfraNodeView';
 import { GroupNodeView } from './GroupNodeView';
 import { PALETTE_MIME, type PalettePayload } from './Palette';
@@ -100,12 +101,18 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
   const { canEdit } = useCanEdit();
 
   const [nodes, setNodes] = useState<AtlasNode[]>([]);
+  const manualPositions = useRef<Record<string, { x: number; y: number }>>({});
   const [edges, setEdges] = useState<AtlasEdge[]>([]);
   const [busy, setBusy] = useState(false);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [layoutError, setLayoutError] = useState<string | null>(null);
   const [animating, setAnimating] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [pendingConn, setPendingConn] = useState<{
+    source: string;
+    target: string;
+    validation: ConnectionValidation;
+  } | null>(null);
   const lastRemountKey = useRef('');
   const lastMoveKey = useRef('');
   const lastEditRev = useRef(0);
@@ -146,11 +153,15 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
         lastRemountKey.current = remountKey;
         lastMoveKey.current = moveKey;
         lastEditRev.current = draftEditRev;
+        if (remount) manualPositions.current = {};
+        const positionedNodes = laidNodes.map((n) =>
+          manualPositions.current[n.id] ? { ...n, position: manualPositions.current[n.id] } : n,
+        );
         laidOut.current = laidNodes;
         shownCount.current = laidNodes.length;
         setLayoutError(null);
         setBusy(false);
-        setNodes(laidNodes);
+        setNodes(positionedNodes);
         setEdges(laidEdges);
         if (remount) setLayoutVersion((v) => v + 1);
         else if (move) {
@@ -224,7 +235,14 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
 
   const onNodesChange = useCallback((changes: NodeChange<AtlasNode>[]) => {
     const moves = changes.filter((c) => c.type === 'position');
-    if (moves.length) setNodes((nds) => applyNodeChanges(moves, nds));
+    if (moves.length) {
+      for (const m of moves) {
+        if (m.type === 'position' && m.position) {
+          manualPositions.current[m.id] = m.position;
+        }
+      }
+      setNodes((nds) => applyNodeChanges(moves, nds));
+    }
   }, []);
 
   const pointerOf = (e: MouseEvent | TouchEvent) =>
@@ -236,10 +254,12 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
 
   const onNodeDragStop: OnNodeDrag<AtlasNode> = (e, node) => {
     setDropTarget(null);
+    if (!canEdit) return;
     const target = boxAt(flowPoint(pointerOf(e)), subtree(laidOut.current, node.id));
     const current = laidOut.current.find((n) => n.id === node.id)?.parentId;
-    const moved = target !== current && runEdit((text, ctx) => moveItem(text, ctx, node.id, target));
-    if (!moved) setNodes(laidOut.current);
+    if (target !== current) {
+      runEdit((text, ctx) => moveItem(text, ctx, node.id, target));
+    }
   };
 
   const onDragOver = (e: DragEvent) => {
@@ -265,8 +285,24 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
   };
 
   const onConnect = (c: Connection) => {
-    if (c.source && c.target)
-      runEdit((text, ctx) => addEdge(text, ctx, { from: c.source, to: c.target }));
+    if (!c.source || !c.target) return;
+    const srcNode = nodes.find((n) => n.id === c.source);
+    const tgtNode = nodes.find((n) => n.id === c.target);
+    const srcInfra = srcNode?.type === 'infra' ? srcNode.data.node : undefined;
+    const tgtInfra = tgtNode?.type === 'infra' ? tgtNode.data.node : undefined;
+    const validation = validateConnection(
+      c.source,
+      c.target,
+      srcInfra?.type ?? '',
+      tgtInfra?.type ?? '',
+      srcInfra?.label ?? '',
+      tgtInfra?.label ?? '',
+    );
+    if (validation.severity !== 'ok') {
+      setPendingConn({ source: c.source, target: c.target, validation });
+      return;
+    }
+    runEdit((text, ctx) => addEdge(text, ctx, { from: c.source!, to: c.target! }));
   };
 
   const onEdgeClick: EdgeMouseHandler = (_, edge) => {
@@ -426,7 +462,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
         onConnectStart={() => setConnecting(true)}
         onConnectEnd={() => setConnecting(false)}
         onEdgeClick={onEdgeClick}
-        nodesDraggable={canEdit}
+        nodesDraggable={true}
         nodesConnectable={canEdit}
         deleteKeyCode={null}
         elementsSelectable
@@ -436,6 +472,74 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
       >
         <Background gap={24} size={1} color={theme === 'dark' ? '#262A33' : '#DCDAD2'} />
       </ReactFlow>
+
+      {pendingConn && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(20, 21, 24, 0.4)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 80,
+          }}
+          onClick={() => setPendingConn(null)}
+        >
+          <div
+            role="dialog"
+            aria-label="Connection validation"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(420px, 92vw)',
+              background: 'var(--bg-surface, #fff)',
+              border: `1px solid ${pendingConn.validation.severity === 'error' ? '#FF4D00' : '#D97706'}`,
+              padding: '20px',
+              boxShadow: '0 12px 32px rgba(0,0,0,0.16)',
+            }}
+          >
+            <div
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 10,
+                fontWeight: 600,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: pendingConn.validation.severity === 'error' ? '#FF4D00' : '#D97706',
+                marginBottom: 6,
+              }}
+            >
+              {pendingConn.validation.severity === 'error' ? 'CONNECTION ERROR' : 'ARCHITECTURE WARNING'}
+            </div>
+            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 8, color: 'var(--text-primary)' }}>
+              {pendingConn.validation.title}
+            </div>
+            <p style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-secondary)', margin: '0 0 16px' }}>
+              {pendingConn.validation.message}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button
+                type="button"
+                className="atlas-btn-secondary"
+                onClick={() => setPendingConn(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="atlas-btn-primary"
+                onClick={() => {
+                  const { source, target } = pendingConn;
+                  setPendingConn(null);
+                  runEdit((text, ctx) => addEdge(text, ctx, { from: source, to: target }));
+                }}
+              >
+                Proceed Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Minimal Bottom-Right Canvas Controls: Zoom + / -, Fit View, and ? Shortcuts */}
       <div className="canvas-corner-controls" role="toolbar" aria-label="Canvas navigation">
@@ -464,6 +568,20 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
         )}
 
         <div className="corner-control-group">
+          <button
+            type="button"
+            className="corner-btn"
+            onClick={() => {
+              manualPositions.current = {};
+              setNodes(laidOut.current);
+              window.setTimeout(() => fitView({ duration: 300, padding: 0.16 }), 20);
+            }}
+            title="Auto-arrange layout"
+            aria-label="Auto-arrange layout"
+            style={{ width: 'auto', padding: '0 8px', fontSize: 11, fontFamily: 'var(--font-mono)' }}
+          >
+            Auto
+          </button>
           <button
             type="button"
             className="corner-btn"

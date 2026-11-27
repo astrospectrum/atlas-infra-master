@@ -121,12 +121,23 @@ export function WorkbenchSidebar({
       {/* 1. Brand & Workspace Context */}
       <div className="rail-header">
         <div className="rail-brand-row">
-          <div className="brand" title="Atlas Infra">
+          <button
+            type="button"
+            className="brand"
+            title="Back to Atlas Landing Page"
+            onClick={() => {
+              if (window.location.pathname !== '/') {
+                window.history.pushState(null, '', '/');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }
+            }}
+            style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
+          >
             <span className="brand-reticle" aria-hidden="true">
               ✛
             </span>
             <span className="brand-name">Atlas Infra</span>
-          </div>
+          </button>
           <div className="rail-brand-actions">
             <button
               type="button"
