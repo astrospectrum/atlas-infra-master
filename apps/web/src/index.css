@@ -2869,18 +2869,23 @@ code {
 }
 
 .atlas-hero-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
 
 /* 3D HUD Callout */
 .atlas-hud-callout {
-  width: 240px;
+  width: 260px;
   background: #FFFFFF;
   border: 1px solid #141518;
-  padding: 12px;
-  box-shadow: 0 8px 24px rgba(20, 21, 24, 0.08);
+  padding: 14px;
+  box-shadow: 0 8px 32px rgba(20, 21, 24, 0.14);
   pointer-events: none;
+  white-space: normal;
+  word-break: break-word;
+  transform: translateX(-50%);
 }
 
 .atlas-hud-header {
@@ -3270,4 +3275,63 @@ code {
   font-size: 12px;
   line-height: 1.45;
   color: #5C5F66;
+}
+
+/* HUD metrics row */
+.atlas-hud-metrics {
+  display: flex;
+  gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: #0047FF;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* ======= Cinematic Transition Overlay ======= */
+.atlas-transition-overlay {
+  position: fixed;
+  inset: 0;
+  background: #111113;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atlas-transition-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.atlas-transition-mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #FF4D00;
+  font-weight: 600;
+}
+
+.atlas-transition-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #F4F3EF;
+  font-weight: 500;
+}
+
+.atlas-transition-bar {
+  width: 220px;
+  height: 1px;
+  background: rgba(244, 243, 239, 0.15);
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.atlas-transition-bar-fill {
+  height: 100%;
+  background: #FF4D00;
+  transform-origin: left center;
 }

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { ReactFlowProvider } from '@xyflow/react';
 import { toYaml } from '@atlas/shared';
 import {
@@ -110,9 +111,7 @@ export default function App() {
     return (
       <AtlasExperience
         onEnterBlueprint={(blueprintArchId) => {
-          if (blueprintArchId) {
-            setArchitecture(blueprintArchId);
-          }
+          if (blueprintArchId) setArchitecture(blueprintArchId);
           if (!window.location.pathname.startsWith('/dashboard')) {
             window.history.pushState(null, '', '/dashboard');
           }
@@ -123,7 +122,12 @@ export default function App() {
   }
 
   return (
-    <div className={`workbench-app mode-${appMode}`}>
+    <motion.div
+      className={`workbench-app mode-${appMode}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+    >
       {/* Zone A: Left Control Rail */}
       <WorkbenchSidebar
         selectRef={selectRef}
@@ -158,6 +162,6 @@ export default function App() {
         mode={saveModal.mode}
         onClose={() => setSaveModal((s) => ({ ...s, open: false }))}
       />
-    </div>
+    </motion.div>
   );
 }

@@ -113,6 +113,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
     target: string;
     validation: ConnectionValidation;
   } | null>(null);
+  const [violatingEdges, setViolatingEdges] = useState<Map<string, 'error' | 'warning'>>(new Map());
   const lastRemountKey = useRef('');
   const lastMoveKey = useRef('');
   const lastEditRev = useRef(0);
@@ -447,7 +448,17 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
         fitView
         fitViewOptions={FIT}
         nodes={shownNodes}
-        edges={shownEdges}
+        edges={shownEdges.map((e) => {
+          const key = `${e.source}->${e.target}`;
+          const sev = violatingEdges.get(key);
+          if (sev === 'error') {
+            return { ...e, style: { ...e.style, stroke: '#FF4D00', strokeWidth: 2 } };
+          }
+          if (sev === 'warning') {
+            return { ...e, style: { ...e.style, stroke: '#D97706', strokeWidth: 2 } };
+          }
+          return e;
+        })}
         nodeTypes={nodeTypes}
         onNodeClick={onNodeClick}
         onPaneClick={() => {
@@ -530,7 +541,13 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
                 className="atlas-btn-primary"
                 onClick={() => {
                   const { source, target } = pendingConn;
+                  const severity = pendingConn.validation.severity as 'error' | 'warning';
                   setPendingConn(null);
+                  setViolatingEdges((prev) => {
+                    const next = new Map(prev);
+                    next.set(`${source}->${target}`, severity);
+                    return next;
+                  });
                   runEdit((text, ctx) => addEdge(text, ctx, { from: source, to: target }));
                 }}
               >

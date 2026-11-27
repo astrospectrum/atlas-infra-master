@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ARCHITECTURE_TIERS, type ArchitectureTier } from './atlasData';
 import { MigrationMatrixDrawer } from './MigrationMatrixDrawer';
 import { ScaleSimulator } from './ScaleSimulator';
@@ -14,13 +14,56 @@ const MECHANICAL_EASE = [0.16, 1, 0.3, 1] as const;
 export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
   const [scaleValue, setScaleValue] = useState(14);
   const [matrixOpen, setMatrixOpen] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const [transitionLabel, setTransitionLabel] = useState('');
 
   const handleSelectTier = (tier: ArchitectureTier) => {
-    onEnterBlueprint(tier.blueprintArchId);
+    if (transitioning) return;
+    setTransitionLabel(tier.code + ' — ' + tier.name.toUpperCase());
+    setTransitioning(true);
+    // Let the overlay animate in (650ms) then switch
+    window.setTimeout(() => onEnterBlueprint(tier.blueprintArchId), 700);
+  };
+
+  const handleEnterDirect = () => {
+    if (transitioning) return;
+    setTransitionLabel('BLUEPRINT STUDIO');
+    setTransitioning(true);
+    window.setTimeout(() => onEnterBlueprint(), 700);
   };
 
   return (
     <div className="atlas-hero-shell">
+      {/* Cinematic transition overlay */}
+      <AnimatePresence>
+        {transitioning && (
+          <motion.div
+            className="atlas-transition-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.42, ease: [0.4, 0, 0.2, 1] }}
+          >
+            <motion.div
+              className="atlas-transition-content"
+              initial={{ opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.3, delay: 0.15, ease: MECHANICAL_EASE }}
+            >
+              <span className="atlas-transition-mono">LOADING</span>
+              <span className="atlas-transition-label">{transitionLabel}</span>
+              <div className="atlas-transition-bar">
+                <motion.div
+                  className="atlas-transition-bar-fill"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Top Industrial Header */}
       <header className="atlas-hero-header">
         <div className="atlas-brand-block">
@@ -38,7 +81,7 @@ export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
           <button
             type="button"
             className="atlas-btn-primary"
-            onClick={() => onEnterBlueprint()}
+            onClick={handleEnterDirect}
           >
             Enter Blueprint Studio
           </button>
