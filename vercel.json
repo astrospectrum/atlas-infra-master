@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install",
+  "buildCommand": "pnpm build && ([ -d apps/web/dist ] && rm -rf dist && cp -r apps/web/dist dist || true)",
+  "outputDirectory": "dist",
+  "functions": {
+    "apps/api/vercel-handler.ts": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/apps/api/vercel-handler" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}
