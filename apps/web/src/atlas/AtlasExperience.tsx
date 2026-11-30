@@ -7,11 +7,12 @@ import { ServerRackHero } from './ServerRackHero';
 
 interface AtlasExperienceProps {
   onEnterBlueprint: (blueprintArchId?: string) => void;
+  onEnterDraw: () => void;
 }
 
 const MECHANICAL_EASE = [0.16, 1, 0.3, 1] as const;
 
-export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
+export function AtlasExperience({ onEnterBlueprint, onEnterDraw }: AtlasExperienceProps) {
   const [scaleValue, setScaleValue] = useState(14);
   const [matrixOpen, setMatrixOpen] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
@@ -77,6 +78,9 @@ export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
         <div className="atlas-header-actions">
           <button type="button" className="atlas-btn-secondary" onClick={() => setMatrixOpen(true)}>
             Decision Matrix
+          </button>
+          <button type="button" className="atlas-btn-secondary" onClick={onEnterDraw}>
+            Draw Studio
           </button>
           <button
             type="button"

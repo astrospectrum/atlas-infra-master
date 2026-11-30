@@ -19,6 +19,7 @@ import { AtlasExperience } from './atlas/AtlasExperience';
 
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
+const DrawPage = lazy(() => import('./features/draw/DrawPage'));
 
 export default function App() {
   useDraftSync();
@@ -37,14 +38,16 @@ export default function App() {
 
   const arch = useArchitecture();
 
-  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint'>(() =>
-    window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas',
-  );
+  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint' | 'draw'>(() => {
+    if (window.location.pathname.startsWith('/draw')) return 'draw';
+    return window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas';
+  });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     const onPopState = () => {
-      setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
+      if (window.location.pathname.startsWith('/draw')) setViewMode('draw');
+      else setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -107,9 +110,15 @@ export default function App() {
     }
   };
 
+  const navigateToDraw = () => {
+    window.history.pushState({}, '', '/draw');
+    setViewMode('draw');
+  };
+
   if (viewMode === 'atlas') {
     return (
       <AtlasExperience
+        onEnterDraw={navigateToDraw}
         onEnterBlueprint={(blueprintArchId) => {
           if (blueprintArchId) setArchitecture(blueprintArchId);
           if (!window.location.pathname.startsWith('/dashboard')) {
@@ -121,6 +130,19 @@ export default function App() {
     );
   }
 
+  if (viewMode === 'draw') {
+    return (
+      <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
+        <DrawPage
+          onBackToApp={() => {
+            window.history.pushState({}, '', '/');
+            setViewMode('atlas');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <motion.div
       className={`workbench-app mode-${appMode}`}
@@ -129,6 +151,27 @@ export default function App() {
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
     >
       {/* Zone A: Left Control Rail */}
+      <button
+        type="button"
+        onClick={navigateToDraw}
+        style={{
+          position: 'fixed',
+          top: 14,
+          right: 16,
+          zIndex: 40,
+          background: 'rgba(15, 23, 42, 0.9)',
+          color: '#7dd3fc',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
+          borderRadius: 8,
+          padding: '6px 12px',
+          fontSize: 12,
+          fontWeight: 600,
+          cursor: 'pointer',
+          backdropFilter: 'blur(8px)',
+        }}
+      >
+        ✎ Draw Studio
+      </button>
       <WorkbenchSidebar
         selectRef={selectRef}
         collapsed={sidebarCollapsed}
