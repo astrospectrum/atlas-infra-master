@@ -1,0 +1,70 @@
+# Public entry through k3s' Traefik (IngressClass traefik), one host:
+#   atlas-infra.uz/api  -> atlas-infra      (api)
+#   atlas-infra.uz/     -> atlas-infra-web  (SPA)
+# One origin, so the api's HttpOnly cookies are first-party and need no CORS. www is not routed.
+#
+# TLS: cert-manager (letsencrypt-prod, HTTP-01) keeps Secret atlas-infra-tls (never in Git); it is
+# issued once DNS points the host at 84.247.167.104. Plain HTTP: the second Ingress sends every
+# request to https:// with the Middleware raxmatjon-personal-atlas-infra-to-https (spectrum-infra,
+# stage personal-namespace); the HTTP-01 solver's own Ingress (the longer
+# /.well-known/acme-challenge/<token> path) wins over it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: atlas-infra
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/part-of: raxmatjon-personal
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [atlas-infra.uz]
+      secretName: atlas-infra-tls
+  rules:
+    - host: atlas-infra.uz
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: atlas-infra
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: atlas-infra-web
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: atlas-infra-http
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/part-of: raxmatjon-personal
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: raxmatjon-personal-atlas-infra-to-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: atlas-infra.uz
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: atlas-infra-web
+                port:
+                  name: http

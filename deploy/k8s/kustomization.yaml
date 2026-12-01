@@ -1,0 +1,31 @@
+# atlas-infra on the company k3s cluster, namespace raxmatjon-personal (Raxmatjon's personal apps:
+# namespace, quota, CA copy and the to-https Middleware come from spectrum-infra, stage
+# personal-namespace). Applied by this repo's CI (job `deploy`, deploy/deploy.sh of the app template)
+# on every protected default-branch pipeline. The migrate Job is ./migrate, run by the same job
+# before the rollout; it is not listed here.
+#
+# One image (repo root Dockerfile), two Deployments behind https://atlas-infra.uz:
+#   atlas-infra      NestJS api   /api
+#   atlas-infra-web  nginx, SPA   everything else
+# Secrets are SealedSecrets in spectrum-infra (sealed/prod/raxmatjon-personal), mounted as files:
+#   pg-conn-atlas-infra-app-atlas-infra, pg-conn-atlas-infra-owner-atlas-infra, atlas-infra-keys,
+#   atlas-infra-google, atlas-infra-registry (image pull).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - serviceaccount.yaml
+  - networkpolicy.yaml
+  - api.yaml
+  - web.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: atlas-infra-env
+    namespace: raxmatjon-personal
+    envs:
+      - configmap.env
+    options:
+      labels:
+        app.kubernetes.io/name: atlas-infra
+        app.kubernetes.io/part-of: raxmatjon-personal
+images:
+  - name: __IMAGE__

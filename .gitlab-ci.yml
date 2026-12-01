@@ -1,0 +1,58 @@
+# atlas-infra on the company k3s cluster (namespace raxmatjon-personal), through the group app template
+# (bro-devs-go/app-template): `check` (lint, typecheck, tests, builds) gates image:build, which builds
+# the one image of the repo root Dockerfile (api, migrate, SPA), and `deploy` rolls it out
+# (ci/app.gitlab-ci.yml and deploy/deploy.sh are the template's copies: change them in app-template).
+# Manifests and settings: deploy/k8s.
+include:
+  - local: ci/app.gitlab-ci.yml
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && ($CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "web")
+  auto_cancel:
+    on_new_commit: none
+
+stages: [test, build, deploy]
+
+variables:
+  DOCKERFILE_DIR: "."
+  BUILD_TARGET: runtime
+
+default:
+  interruptible: true
+  retry:
+    max: 1
+    when: [runner_system_failure, stuck_or_timeout_failure, scheduler_failure]
+
+# The same Node and pnpm as the Dockerfile.
+check:
+  stage: test
+  needs: []
+  image: node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914
+  timeout: 20m
+  cache:
+    key:
+      files: [pnpm-lock.yaml]
+    paths: [.pnpm-store/]
+  script:
+    - npm install -g --no-audit --no-fund pnpm@10.30.3
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+    - pnpm --filter @atlas/shared build
+    - pnpm lint
+    - pnpm typecheck
+    - pnpm test
+    - pnpm build
+
+# The template starts image:build with `needs: []`; here it waits for the check.
+image:build:
+  needs: [check]
+
+# Raxmatjon's personal namespace: the tenants agent deploys it (spectrum-infra,
+# .gitlab/agents/tenants-production).
+deploy:
+  variables:
+    KUBE_CONTEXT: bro-devs-go/spectrum-infra:tenants-production

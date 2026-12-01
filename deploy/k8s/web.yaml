@@ -1,0 +1,107 @@
+# atlas-infra-web: nginx with the SPA of the same image (deploy/nginx/atlas-infra.conf), port 8080.
+# Static files only: no database, no secrets, no egress. RollingUpdate with one surge pod: no gap on
+# a release.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-infra-web
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlas-infra
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlas-infra
+        app.kubernetes.io/component: web
+        app.kubernetes.io/part-of: raxmatjon-personal
+    spec:
+      serviceAccountName: atlas-infra
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: atlas-infra-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: web
+          image: __IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: [/sbin/tini, --, nginx, -e, /dev/stderr, -c, /etc/nginx/atlas-infra.conf, -g, "daemon off;"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+              ephemeral-storage: 64Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          volumeMounts:
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: temporary
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-infra-web
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

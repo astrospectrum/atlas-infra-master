@@ -1,0 +1,88 @@
+# App template v1 (bro-devs-go/app-template). IDENTICAL in every app repo: change it in app-template
+# and copy it everywhere (with deploy/deploy.sh), never edit one copy.
+#
+# A protected main pipeline builds the image and deploys THIS app only:
+#   image:build  rootless BuildKit; pushes <short-sha> and main-<pipeline-id>; IMAGE_DIGEST (dotenv).
+#   deploy       deploy/deploy.sh through the group-wide agent bro-devs-go/spectrum-infra:apps-production
+#                (company-apps and raxmatjon-personal only; no Secrets, no RBAC).
+# The repo's .gitlab-ci.yml declares `stages: [test, build, deploy]`, includes this file
+# (`include: local: ci/app.gitlab-ci.yml`) and may set, in its `variables:`:
+#   DOCKERFILE_DIR   directory of the Dockerfile (default .)
+#   BUILD_TARGET     multi-stage target (default: the last stage)
+#   BUILD_ARGS       space-separated KEY=VALUE build args, e.g. "GIT_SHA=$CI_COMMIT_SHA"
+#                    (SOURCE_DATE_EPOCH is always passed)
+# Every image is pinned by tag and digest.
+
+variables:
+  APP_BUILDKIT_IMAGE: "moby/buildkit:v0.33.0-rootless@sha256:80b15f0735e87bab7bf59ec4d695dfb4a7cfb25521cf56dc75d6f256285b63ef"
+  # kubectl 1.36.5 (= the k3s server), bash, git, kustomize.
+  APP_KUBECTL_IMAGE: "docker.io/alpine/k8s:1.36.5@sha256:094adf64cdc4827377cdbe7ea5747472ce115f9fbc64a4e35970ec66777f9a00"
+  # The k3s node's architecture. Rootless BuildKit cannot emulate: the runner must match.
+  IMAGE_PLATFORM: linux/amd64
+  DOCKERFILE_DIR: "."
+  BUILD_TARGET: ""
+  BUILD_ARGS: ""
+
+image:build:
+  stage: build
+  needs: []
+  image:
+    name: $APP_BUILDKIT_IMAGE
+    entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  interruptible: true
+  timeout: 45m
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - |
+      set -eu
+      # Registry login from the job token only; the file lives in a temp dir outside the checkout.
+      export DOCKER_CONFIG="$(mktemp -d)"
+      printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" > "$DOCKER_CONFIG/config.json"
+      SOURCE_DATE_EPOCH="$(git -c safe.directory="$CI_PROJECT_DIR" log -1 --format=%ct "$CI_COMMIT_SHA")"
+      set -- --opt build-arg:SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
+      for arg in $BUILD_ARGS; do set -- "$@" --opt "build-arg:$arg"; done
+      if [ -n "$BUILD_TARGET" ]; then set -- "$@" --opt "target=$BUILD_TARGET"; fi
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=. --local dockerfile="$DOCKERFILE_DIR" \
+        --opt filename=Dockerfile \
+        --opt platform="$IMAGE_PLATFORM" \
+        "$@" \
+        --output "type=image,\"name=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA,$CI_REGISTRY_IMAGE:main-$CI_PIPELINE_ID\",push=true,rewrite-timestamp=true" \
+        --metadata-file metadata.json
+      digest="$(sed -n 's/.*"containerimage.digest": *"\(sha256:[0-9a-f]\{64\}\)".*/\1/p' metadata.json | head -n 1)"
+      test -n "$digest" || { echo "no containerimage.digest in metadata.json" >&2; exit 1; }
+      printf 'IMAGE_DIGEST=%s\n' "$digest" > image.env
+      echo "pushed $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA = $CI_REGISTRY_IMAGE@$digest"
+  artifacts:
+    expire_in: 90 days
+    paths: [metadata.json]
+    reports:
+      dotenv: image.env
+
+deploy:
+  stage: deploy
+  needs:
+    - job: image:build
+      artifacts: true
+  image:
+    name: $APP_KUBECTL_IMAGE
+    entrypoint: [""]
+  interruptible: false
+  # Resource groups are per project: one deploy of this app at a time.
+  resource_group: production
+  environment:
+    name: production
+  timeout: 20m
+  variables:
+    KUBE_CONTEXT: bro-devs-go/spectrum-infra:apps-production
+  rules:
+    # The template repository itself is never deployed.
+    - if: $CI_PROJECT_PATH == "bro-devs-go/app-template"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"
+  script:
+    - bash deploy/deploy.sh
