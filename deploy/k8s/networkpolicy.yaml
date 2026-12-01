@@ -1,0 +1,133 @@
+# NetworkPolicies of atlas-infra in raxmatjon-personal. Each selects only atlas-infra's own pods, so
+# the bots and cert-manager's HTTP-01 solver pods in this namespace are unaffected. The database side
+# is company-data/personal-assistant-postgres (spectrum-infra, stage personal-namespace), which admits
+# this namespace's pods labelled company.io/database-access.
+#
+# atlas-infra (api):
+#   Ingress: TCP 4001 from Traefik only. The kubelet's probes are not filtered.
+#   Egress:  DNS; PostgreSQL 5432; TCP 443 outside the cluster and private ranges (Google OAuth:
+#            oauth2.googleapis.com, www.googleapis.com).
+# atlas-infra-web (nginx): TCP 8080 from Traefik; no egress at all.
+# atlas-infra-jobs (migrate Job): no ingress; DNS and PostgreSQL.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-infra
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atlas-infra
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - {protocol: TCP, port: 4001}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: company-data
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: company-postgres
+      ports:
+        - {protocol: TCP, port: 5432}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+              - 84.247.167.104/32
+      ports:
+        - {protocol: TCP, port: 443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-infra-web
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atlas-infra
+      app.kubernetes.io/component: web
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress: []
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: atlas-infra-jobs
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: migrate
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: atlas-infra
+      app.kubernetes.io/component: migrate
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: company-data
+          podSelector:
+            matchLabels:
+              cnpg.io/cluster: company-postgres
+      ports:
+        - {protocol: TCP, port: 5432}

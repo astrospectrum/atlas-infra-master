@@ -1,0 +1,94 @@
+# atlas-infra-migrate: before every rollout with a new image (deploy/deploy.sh):
+#   1. dist/database/run-seed.js: pending kysely migrations, then the built-in reference
+#      architectures (upsert by slug, so a re-run only refreshes them);
+#   2. deploy/postgres/grant-app.sql: atlas_infra_app's whole-table grants and default privileges.
+# As atlas_infra_owner (owner of database atlas_infra), one connection. A failure stops the deploy
+# before the Deployments change. The connection settings are literal (this directory holds the Job
+# only); keep them equal to ../configmap.env except the user and the password.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: atlas-infra-migrate
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: migrate
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 540
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlas-infra
+        app.kubernetes.io/component: migrate
+        app.kubernetes.io/part-of: raxmatjon-personal
+        company.io/database-access: "true"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: atlas-infra
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: atlas-infra-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: __IMAGE__
+          imagePullPolicy: IfNotPresent
+          args:
+            - sh
+            - -c
+            - node dist/database/run-seed.js && node deploy-sql/run-sql.cjs deploy-sql/grant-app.sql
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          env:
+            - {name: NODE_ENV, value: production}
+            - {name: DB_HOST, value: company-postgres-rw.company-data.svc.cluster.local}
+            - {name: DB_PORT, value: "5432"}
+            - {name: DB_NAME, value: atlas_infra}
+            - {name: DB_USER, value: atlas_infra_owner}
+            - {name: DB_SSL_CA_FILE, value: /run/secrets/database/ca.crt}
+            - {name: DB_PASSWORD_FILE, value: /run/secrets/db/password}
+            - {name: DB_POOL_MAX, value: "1"}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - {name: db-ca, mountPath: /run/secrets/database, readOnly: true}
+            - {name: db, mountPath: /run/secrets/db, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: db-ca
+          configMap:
+            name: company-postgres-ca
+            items:
+              - {key: ca.crt, path: ca.crt}
+            defaultMode: 0444
+        - name: db
+          secret:
+            secretName: pg-conn-atlas-infra-owner-atlas-infra
+            items:
+              - {key: password, path: password}
+            defaultMode: 0440
+        - name: temporary
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi

@@ -1,0 +1,176 @@
+# atlas-infra: the NestJS api (`node dist/main.js` behind the image's entrypoint), port 4001,
+# https://atlas-infra.uz/api.
+#
+# - One replica, RollingUpdate with one surge pod: stateless (sessions are signed cookies), so no gap
+#   on a release.
+# - Database: atlas_infra_app, pool DB_POOL_MAX 2; tables belong to atlas_infra_owner (migrate Job),
+#   which grants atlas_infra_app whole-table access (deploy/postgres/grant-app.sql).
+# - Secrets, each mounted with only the keys the entrypoint reads:
+#     DB_PASSWORD_FILE           pg-conn-atlas-infra-app-atlas-infra  `password`
+#     JWT_ACCESS_SECRET_FILE     atlas-infra-keys                     `jwt-access-secret`
+#     JWT_REFRESH_SECRET_FILE    atlas-infra-keys                     `jwt-refresh-secret`
+#     OAUTH_STATE_SECRET_FILE    atlas-infra-keys                     `oauth-state-secret`
+#     GOOGLE_CLIENT_ID_FILE      atlas-infra-google                   `client-id`
+#     GOOGLE_CLIENT_SECRET_FILE  atlas-infra-google                   `client-secret`
+# - Pod Security restricted: uid 1000, read-only root filesystem. Label database-access opens
+#   PostgreSQL (spectrum-infra, company-data/personal-assistant-postgres).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atlas-infra
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: atlas-infra
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlas-infra
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: raxmatjon-personal
+        company.io/database-access: "true"
+    spec:
+      serviceAccountName: atlas-infra
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: atlas-infra-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: __IMAGE__
+          imagePullPolicy: IfNotPresent
+          args: [node, dist/main.js]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 4001
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: atlas-infra-env
+          env:
+            - {name: DB_PASSWORD_FILE, value: /run/secrets/db/password}
+            - {name: JWT_ACCESS_SECRET_FILE, value: /run/secrets/keys/jwt-access-secret}
+            - {name: JWT_REFRESH_SECRET_FILE, value: /run/secrets/keys/jwt-refresh-secret}
+            - {name: OAUTH_STATE_SECRET_FILE, value: /run/secrets/keys/oauth-state-secret}
+            - {name: GOOGLE_CLIENT_ID_FILE, value: /run/secrets/google/client-id}
+            - {name: GOOGLE_CLIENT_SECRET_FILE, value: /run/secrets/google/client-secret}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 160Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+              ephemeral-storage: 128Mi
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          volumeMounts:
+            - {name: db-ca, mountPath: /run/secrets/database, readOnly: true}
+            - {name: db, mountPath: /run/secrets/db, readOnly: true}
+            - {name: keys, mountPath: /run/secrets/keys, readOnly: true}
+            - {name: google, mountPath: /run/secrets/google, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: db-ca
+          configMap:
+            name: company-postgres-ca
+            items:
+              - {key: ca.crt, path: ca.crt}
+            defaultMode: 0444
+        - name: db
+          secret:
+            secretName: pg-conn-atlas-infra-app-atlas-infra
+            items:
+              - {key: password, path: password}
+            defaultMode: 0440
+        - name: keys
+          secret:
+            secretName: atlas-infra-keys
+            items:
+              - {key: jwt-access-secret, path: jwt-access-secret}
+              - {key: jwt-refresh-secret, path: jwt-refresh-secret}
+              - {key: oauth-state-secret, path: oauth-state-secret}
+            defaultMode: 0440
+        - name: google
+          secret:
+            secretName: atlas-infra-google
+            items:
+              - {key: client-id, path: client-id}
+              - {key: client-secret, path: client-secret}
+            defaultMode: 0440
+        - name: temporary
+          emptyDir:
+            medium: Memory
+            sizeLimit: 32Mi
+---
+# The api for Traefik only (NetworkPolicy atlas-infra admits nothing else).
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlas-infra
+  namespace: raxmatjon-personal
+  labels:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: raxmatjon-personal
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: atlas-infra
+    app.kubernetes.io/component: api
+  ports:
+    - name: http
+      port: 4001
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,8 @@
+# The migrate Job only (nothing else may live here: the deploy job replaces and awaits the Job).
+# Run by the CI deploy job before the rollout, when the image or this Job changed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - migrate-job.yaml
+images:
+  - name: __IMAGE__
