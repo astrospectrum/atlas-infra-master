@@ -20,6 +20,7 @@ import { AtlasExperience } from './atlas/AtlasExperience';
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
 const DrawPage = lazy(() => import('./features/draw/DrawPage'));
+const ServersPage = lazy(() => import('./features/servers/ServersPage'));
 
 export default function App() {
   useDraftSync();
@@ -38,8 +39,9 @@ export default function App() {
 
   const arch = useArchitecture();
 
-  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint' | 'draw'>(() => {
+  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint' | 'draw' | 'servers'>(() => {
     if (window.location.pathname.startsWith('/draw')) return 'draw';
+    if (window.location.pathname.startsWith('/servers')) return 'servers';
     return window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas';
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -47,6 +49,7 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       if (window.location.pathname.startsWith('/draw')) setViewMode('draw');
+      else if (window.location.pathname.startsWith('/servers')) setViewMode('servers');
       else setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
     };
     window.addEventListener('popstate', onPopState);
@@ -115,10 +118,16 @@ export default function App() {
     setViewMode('draw');
   };
 
+  const navigateToServers = () => {
+    window.history.pushState({}, '', '/servers');
+    setViewMode('servers');
+  };
+
   if (viewMode === 'atlas') {
     return (
       <AtlasExperience
         onEnterDraw={navigateToDraw}
+        onEnterServers={navigateToServers}
         onEnterBlueprint={(blueprintArchId) => {
           if (blueprintArchId) setArchitecture(blueprintArchId);
           if (!window.location.pathname.startsWith('/dashboard')) {
@@ -134,6 +143,19 @@ export default function App() {
     return (
       <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
         <DrawPage
+          onBackToApp={() => {
+            window.history.pushState({}, '', '/');
+            setViewMode('atlas');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (viewMode === 'servers') {
+    return (
+      <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
+        <ServersPage
           onBackToApp={() => {
             window.history.pushState({}, '', '/');
             setViewMode('atlas');
