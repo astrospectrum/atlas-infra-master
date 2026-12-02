@@ -122,6 +122,7 @@ interface DrawStore {
 }
 
 const persisted = loadPersisted();
+const defaultTheme = persisted.theme ?? 'light';
 
 export const useDrawStore = create<DrawStore>((set, get) => ({
   diagramTitle: persisted.title ?? 'Untitled Architecture',
@@ -132,10 +133,10 @@ export const useDrawStore = create<DrawStore>((set, get) => ({
   gridEnabled: persisted.gridEnabled ?? true,
   snapToGrid: persisted.snapToGrid ?? false,
   sketchMode: persisted.sketchMode ?? true,
-  theme: persisted.theme ?? 'dark',
+  theme: defaultTheme,
   styleDefaults: {
-    strokeColor: '#e2e8f0',
-    fillColor: '#1e293b',
+    strokeColor: defaultTheme === 'light' ? '#0f172a' : '#e2e8f0',
+    fillColor: defaultTheme === 'light' ? '#e2e8f0' : '#1e293b',
     fillStyle: 'hachure',
     strokeWidth: 2,
     strokeStyle: 'solid',

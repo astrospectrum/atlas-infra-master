@@ -39,12 +39,14 @@ export function TopBar({ onBackToApp }: TopBarProps) {
           display: 'flex',
           alignItems: 'center',
           gap: 10,
-          background: 'rgba(15, 23, 42, 0.9)',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid rgba(148, 163, 184, 0.18)',
-          borderRadius: 10,
+          background: '#191b1f',
+          borderTop: '1px solid #2e323b',
+          borderLeft: '1px solid #2a2d35',
+          borderRight: '1px solid #0b0c0e',
+          borderBottom: '1px solid #090a0c',
+          borderRadius: 5,
           padding: '6px 10px',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 20px rgba(0,0,0,0.45)',
         }}
       >
         <button
@@ -54,18 +56,19 @@ export function TopBar({ onBackToApp }: TopBarProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            background: 'rgba(51, 65, 85, 0.55)',
-            color: '#e2e8f0',
-            border: '1px solid rgba(148, 163, 184, 0.2)',
-            borderRadius: 7,
+            background: '#22252b',
+            color: '#d1d5db',
+            border: '1px solid #343841',
+            borderRadius: 4,
             padding: '5px 10px',
-            fontSize: 12,
+            fontSize: 11,
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
             fontWeight: 600,
             cursor: 'pointer',
           }}
         >
           <span>←</span>
-          <span>Back to App</span>
+          <span>EXIT</span>
         </button>
 
         <input
@@ -95,12 +98,14 @@ export function TopBar({ onBackToApp }: TopBarProps) {
           display: 'flex',
           alignItems: 'center',
           gap: 6,
-          background: 'rgba(15, 23, 42, 0.9)',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid rgba(148, 163, 184, 0.18)',
-          borderRadius: 10,
+          background: '#191b1f',
+          borderTop: '1px solid #2e323b',
+          borderLeft: '1px solid #2a2d35',
+          borderRight: '1px solid #0b0c0e',
+          borderBottom: '1px solid #090a0c',
+          borderRadius: 5,
           padding: '6px 8px',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 20px rgba(0,0,0,0.45)',
         }}
       >
         <button
