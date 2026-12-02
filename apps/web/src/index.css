@@ -3373,3 +3373,81 @@ code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
   font-weight: 600 !important;
 }
+
+.atlas-topbar {
+  border-bottom: 1px solid #262930 !important;
+  padding: 14px 40px !important;
+}
+
+.atlas-hero-main {
+  max-width: 1440px !important;
+  margin: 0 auto !important;
+  padding: 40px 40px 64px !important;
+}
+
+.atlas-hero-stage {
+  display: grid !important;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important;
+  gap: 48px !important;
+  align-items: start !important;
+}
+
+.atlas-hero-copy {
+  position: sticky !important;
+  top: 88px !important;
+  padding-right: 24px !important;
+  border-right: 1px solid #262930 !important;
+}
+
+.atlas-hero-h1 {
+  font-size: clamp(2.4rem, 4vw, 3.6rem) !important;
+  line-height: 1.04 !important;
+  letter-spacing: -0.03em !important;
+  margin: 14px 0 18px !important;
+}
+
+.atlas-hero-sub {
+  max-width: 42ch !important;
+  line-height: 1.55 !important;
+  margin-bottom: 28px !important;
+}
+
+.atlas-tier-index {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.atlas-tier-pill {
+  border: 1px solid #262930 !important;
+  border-radius: 4px !important;
+  background: #16181c !important;
+  padding: 10px 12px !important;
+}
+
+@media (max-width: 960px) {
+  .atlas-topbar {
+    padding: 12px 20px !important;
+  }
+
+  .atlas-hero-main {
+    padding: 24px 20px 48px !important;
+  }
+
+  .atlas-hero-stage {
+    grid-template-columns: 1fr !important;
+    gap: 32px !important;
+  }
+
+  .atlas-hero-copy {
+    position: static !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+    border-bottom: 1px solid #262930 !important;
+    padding-bottom: 24px !important;
+  }
+
+  .atlas-tier-index {
+    grid-template-columns: 1fr !important;
+  }
+}

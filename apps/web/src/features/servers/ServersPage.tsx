@@ -196,17 +196,17 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
               cursor: 'pointer',
             }}
           >
-            ← EXIT RACK
+            ← Back
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Led color="#10b981" />
             <div>
-              <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-                ATLAS // HARDWARE RACK &amp; TOPOLOGY
+              <div style={{ fontSize: 15, fontWeight: 700 }}>
+                Servers
               </div>
               <div style={{ fontSize: 11, color: '#8b929e', fontFamily: MONO }}>
-                {servers.length} PHYSICAL NODES · {servers.reduce((a, s) => a + s.vms.length, 0)} VMs ·{' '}
-                {servers.reduce((a, s) => a + s.k8sClusters.length, 0)} K8S
+                {servers.length} servers · {servers.reduce((a, s) => a + s.vms.length, 0)} VMs ·{' '}
+                {servers.reduce((a, s) => a + s.k8sClusters.length, 0)} K8s
               </div>
             </div>
           </div>
@@ -229,7 +229,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 6px rgba(0,0,0,0.4)',
           }}
         >
-          + PROVISION NODE
+          + Add Server
         </button>
       </header>
 
@@ -252,7 +252,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
 
       {loading ? (
         <div style={{ fontFamily: MONO, fontSize: 13, color: '#8b929e' }}>
-          SCANNING RACK BUS...
+          Loading servers...
         </div>
       ) : servers.length === 0 ? (
         <div
@@ -266,7 +266,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
             fontSize: 13,
           }}
         >
-          RACK EMPTY — CLICK [+ PROVISION NODE] TO MOUNT FIRST SERVER
+          No servers yet. Click + Add Server to add one.
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 22, alignItems: 'start' }}>
@@ -293,8 +293,8 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                 borderBottom: '1px solid #1f2228',
               }}
             >
-              <span>RACK_01 // 42U</span>
-              <span>PWR: NOMINAL</span>
+              <span>Servers</span>
+              <span>{servers.length} total</span>
             </div>
 
             {servers.map((srv, idx) => {

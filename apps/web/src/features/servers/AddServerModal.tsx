@@ -718,7 +718,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
               cursor: submitting ? 'not-allowed' : 'pointer',
             }}
           >
-            {submitting ? 'PROVISIONING...' : 'MOUNT SERVER'}
+            {submitting ? 'Saving...' : 'Save Server'}
           </button>
         </div>
       </form>
