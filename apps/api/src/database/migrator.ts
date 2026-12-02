@@ -2,12 +2,14 @@ import { Migrator, type Kysely, type Migration, type MigrationProvider } from 'k
 import type { Database } from './database.types';
 import { initialSchemaMigration } from './migrations/001_initial_schema';
 import { serversInfrastructureMigration } from './migrations/002_servers_infrastructure';
+import { drawingsMigration } from './migrations/003_drawings';
 
 class StaticMigrationProvider implements MigrationProvider {
   async getMigrations(): Promise<Record<string, Migration>> {
     return {
       '001_initial_schema': initialSchemaMigration,
       '002_servers_infrastructure': serversInfrastructureMigration,
+      '003_drawings': drawingsMigration,
     };
   }
 }

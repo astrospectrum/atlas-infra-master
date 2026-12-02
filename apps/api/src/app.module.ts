@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { CompaniesModule } from './companies/companies.module';
 import { DatabaseModule } from './database/database.module';
 import { ServersModule } from './servers/servers.module';
+import { DrawingsModule } from './drawings/drawings.module';
 
 @Controller('health')
 export class HealthController {
@@ -26,6 +27,7 @@ export class HealthController {
     CompaniesModule,
     ArchitecturesModule,
     ServersModule,
+    DrawingsModule,
   ],
   controllers: [HealthController],
   providers: [

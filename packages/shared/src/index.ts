@@ -13,3 +13,4 @@ export * from './dto/auth.js';
 export * from './dto/company.js';
 export * from './dto/architecture.js';
 export * from './dto/infrastructure.js';
+export * from './dto/drawing.js';

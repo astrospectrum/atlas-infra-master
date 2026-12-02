@@ -498,6 +498,9 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
           width,
           height,
           pixelRatio: 2,
+          // The page's web fonts come from Google's CDN, whose stylesheet the browser will not let
+          // scripts read, so html-to-image cannot embed them; skip the attempt (and its console errors).
+          skipFonts: true,
           style: {
             width: `${width}px`,
             height: `${height}px`,
@@ -505,13 +508,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
           },
         };
         const render = format === 'png' ? toPng : toSvg;
-        let dataUrl: string;
-        try {
-          dataUrl = await render(viewport, options);
-        } catch {
-          // Web fonts can fail to embed (offline, blocked CDN); fall back to system fonts.
-          dataUrl = await render(viewport, { ...options, skipFonts: true });
-        }
+        const dataUrl = await render(viewport, options);
         const stageSuffix = view?.stage ? `-${slugify(view.stage.label)}` : '';
         download(dataUrl, `${slugify(arch?.name ?? 'architecture')}${stageSuffix}.${format}`);
         setNotice(`Exported ${format.toUpperCase()}`);

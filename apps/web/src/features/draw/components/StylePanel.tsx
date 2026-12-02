@@ -1,10 +1,94 @@
-import type { ArrowRouting, FillStyle, StrokeStyle } from '../types';
+import type { ReactNode } from 'react';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
+  BringToFront,
+  CopyPlus,
+  Group,
+  SendToBack,
+  Trash,
+  Ungroup,
+} from 'lucide-react';
+import { LAYER_HEX } from '../iconAssets';
+import type { DrawTheme } from '../renderer';
+import type { AlignMode, ArrowRouting, FillStyle, StrokeStyle } from '../types';
 import { useDrawStore } from '../useDrawStore';
 
-const STROKE_COLORS = ['#0f172a', '#e2e8f0', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#c084fc'];
-const FILL_COLORS = ['#ffffff', '#e2e8f0', '#1e293b', '#0c4a6e', '#064e3b', '#78350f', '#7f1d1d'];
+const STROKES: Record<DrawTheme, string[]> = {
+  light: ['#171717', '#737373', '#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed'],
+  dark: ['#e5e5e5', '#a3a3a3', '#60a5fa', '#34d399', '#fbbf24', '#f87171', '#c084fc'],
+};
+const FILLS: Record<DrawTheme, string[]> = {
+  light: ['#ffffff', '#f5f5f5', '#dbeafe', '#d1fae5', '#fef3c7', '#fee2e2', '#ede9fe'],
+  dark: ['#171717', '#262626', '#172554', '#022c22', '#451a03', '#450a0a', '#2e1065'],
+};
 
-export function StylePanel() {
+const ALIGN: { mode: AlignMode; label: string; icon: typeof AlignStartVertical }[] = [
+  { mode: 'left', label: 'Align left', icon: AlignStartVertical },
+  { mode: 'center', label: 'Align centre', icon: AlignCenterVertical },
+  { mode: 'right', label: 'Align right', icon: AlignEndVertical },
+  { mode: 'top', label: 'Align top', icon: AlignStartHorizontal },
+  { mode: 'middle', label: 'Align middle', icon: AlignCenterHorizontal },
+  { mode: 'bottom', label: 'Align bottom', icon: AlignEndHorizontal },
+];
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="dw-section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Swatches({ colors, value, onPick, label }: { colors: string[]; value: string; onPick: (c: string) => void; label: string }) {
+  return (
+    <div className="dw-swatches" role="radiogroup" aria-label={label}>
+      {colors.map((c) => (
+        <button
+          key={c}
+          type="button"
+          role="radio"
+          aria-checked={value === c}
+          aria-label={c}
+          className="dw-swatch"
+          style={{ background: c }}
+          onClick={() => onPick(c)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Segmented<T extends string | number>({
+  options,
+  value,
+  onPick,
+  label,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onPick: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div className="dw-segmented" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={String(o.value)} type="button" role="radio" aria-checked={value === o.value} onClick={() => onPick(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function StylePanel({ theme }: { theme: DrawTheme }) {
   const selectedIds = useDrawStore((s) => s.selectedIds);
   const elements = useDrawStore((s) => s.elements);
   const updateSelectedStyle = useDrawStore((s) => s.updateSelectedStyle);
@@ -13,286 +97,160 @@ export function StylePanel() {
   const groupSelected = useDrawStore((s) => s.groupSelected);
   const ungroupSelected = useDrawStore((s) => s.ungroupSelected);
   const deleteSelected = useDrawStore((s) => s.deleteSelected);
+  const duplicateSelected = useDrawStore((s) => s.duplicateSelected);
+  const alignSelected = useDrawStore((s) => s.alignSelected);
+  const distributeSelected = useDrawStore((s) => s.distributeSelected);
 
   if (selectedIds.length === 0) return null;
-
   const first = elements.find((el) => el.id === selectedIds[0]);
   if (!first) return null;
 
   const isConnector = first.type === 'arrow' || first.type === 'line';
+  const hasFill = !isConnector && first.type !== 'text' && first.type !== 'freedraw';
+  const shapesSelected = elements.filter((el) => selectedIds.includes(el.id) && el.type !== 'arrow' && el.type !== 'line').length;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 74,
-        left: 16,
-        zIndex: 30,
-        width: 216,
-        background: '#191b1f',
-        borderTop: '1px solid #2e323b',
-        borderLeft: '1px solid #2a2d35',
-        borderRight: '1px solid #0b0c0e',
-        borderBottom: '1px solid #090a0c',
-        borderRadius: 5,
-        padding: 12,
-        color: '#e5e7eb',
-        fontSize: 12,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 24px rgba(0,0,0,0.5)',
-      }}
-    >
-      <div>
-        <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Stroke</div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          {STROKE_COLORS.map((color) => (
-            <button
-              key={color}
-              type="button"
-              onClick={() => updateSelectedStyle({ strokeColor: color })}
-              style={{
-                width: 22,
-                height: 22,
-                borderRadius: 6,
-                background: color,
-                border:
-                  first.strokeColor === color
-                    ? '2px solid #38bdf8'
-                    : '1px solid rgba(255,255,255,0.2)',
-                cursor: 'pointer',
-              }}
-            />
-          ))}
-        </div>
+    <aside className="dw-panel dw-style" aria-label="Style">
+      <div className="dw-panel-head">
+        <span>{selectedIds.length > 1 ? `${selectedIds.length} selected` : first.type === 'icon' ? 'Component' : first.type}</span>
       </div>
 
-      {!isConnector && first.type !== 'text' && first.type !== 'freedraw' && (
-        <>
-          <div>
-            <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Background</div>
-            <div style={{ display: 'flex', gap: 6 }}>
-              {FILL_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => updateSelectedStyle({ fillColor: color })}
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: 6,
-                    background: color,
-                    border:
-                      first.fillColor === color
-                        ? '2px solid #38bdf8'
-                        : '1px solid rgba(255,255,255,0.2)',
-                    cursor: 'pointer',
-                  }}
-                />
-              ))}
-            </div>
-          </div>
+      <Section title="Stroke">
+        <Swatches label="Stroke colour" colors={STROKES[theme]} value={first.strokeColor} onPick={(c) => updateSelectedStyle({ strokeColor: c })} />
+      </Section>
 
-          <div>
-            <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Fill Style</div>
-            <div style={{ display: 'flex', gap: 4 }}>
-              {(['hachure', 'solid', 'none'] as FillStyle[]).map((fs) => (
-                <button
-                  key={fs}
-                  type="button"
-                  onClick={() => updateSelectedStyle({ fillStyle: fs })}
-                  style={{
-                    flex: 1,
-                    padding: '4px 0',
-                    borderRadius: 6,
-                    border: '1px solid rgba(148,163,184,0.2)',
-                    background:
-                      first.fillStyle === fs ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-                    color: first.fillStyle === fs ? '#7dd3fc' : '#cbd5e1',
-                    fontSize: 11,
-                    textTransform: 'capitalize',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {fs}
-                </button>
-              ))}
-            </div>
-          </div>
+      {first.type === 'icon' && (
+        <Section title="Icon colour">
+          <Swatches
+            label="Icon colour"
+            colors={Object.values(LAYER_HEX)}
+            value={first.iconColor ?? ''}
+            onPick={(c) => updateSelectedStyle({ iconColor: c })}
+          />
+        </Section>
+      )}
+
+      {hasFill && (
+        <>
+          <Section title="Background">
+            <Swatches label="Background colour" colors={FILLS[theme]} value={first.fillColor} onPick={(c) => updateSelectedStyle({ fillColor: c })} />
+          </Section>
+          <Section title="Fill">
+            <Segmented<FillStyle>
+              label="Fill style"
+              value={first.fillStyle}
+              onPick={(v) => updateSelectedStyle({ fillStyle: v })}
+              options={[
+                { value: 'hachure', label: 'Hatch' },
+                { value: 'solid', label: 'Solid' },
+                { value: 'none', label: 'None' },
+              ]}
+            />
+          </Section>
         </>
       )}
 
-      <div>
-        <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Stroke Width</div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          {[1, 2, 4].map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => updateSelectedStyle({ strokeWidth: w })}
-              style={{
-                flex: 1,
-                padding: '4px 0',
-                borderRadius: 6,
-                border: '1px solid rgba(148,163,184,0.2)',
-                background:
-                  first.strokeWidth === w ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-                color: first.strokeWidth === w ? '#7dd3fc' : '#cbd5e1',
-                fontSize: 11,
-                cursor: 'pointer',
-              }}
-            >
-              {w === 1 ? 'Thin' : w === 2 ? 'Med' : 'Bold'}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Section title="Stroke width">
+        <Segmented<number>
+          label="Stroke width"
+          value={first.strokeWidth}
+          onPick={(v) => updateSelectedStyle({ strokeWidth: v })}
+          options={[
+            { value: 1, label: 'Thin' },
+            { value: 2, label: 'Medium' },
+            { value: 4, label: 'Bold' },
+          ]}
+        />
+      </Section>
 
-      <div>
-        <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Line Style</div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          {(['solid', 'dashed', 'dotted'] as StrokeStyle[]).map((ss) => (
-            <button
-              key={ss}
-              type="button"
-              onClick={() => updateSelectedStyle({ strokeStyle: ss })}
-              style={{
-                flex: 1,
-                padding: '4px 0',
-                borderRadius: 6,
-                border: '1px solid rgba(148,163,184,0.2)',
-                background:
-                  first.strokeStyle === ss ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-                color: first.strokeStyle === ss ? '#7dd3fc' : '#cbd5e1',
-                fontSize: 11,
-                textTransform: 'capitalize',
-                cursor: 'pointer',
-              }}
-            >
-              {ss}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Section title="Line style">
+        <Segmented<StrokeStyle>
+          label="Line style"
+          value={first.strokeStyle}
+          onPick={(v) => updateSelectedStyle({ strokeStyle: v })}
+          options={[
+            { value: 'solid', label: 'Solid' },
+            { value: 'dashed', label: 'Dashed' },
+            { value: 'dotted', label: 'Dotted' },
+          ]}
+        />
+      </Section>
 
       {isConnector && (
-        <div>
-          <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Routing</div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {(['straight', 'curved', 'orthogonal'] as ArrowRouting[]).map((rt) => (
-              <button
-                key={rt}
-                type="button"
-                onClick={() => updateSelectedStyle({ routing: rt })}
-                style={{
-                  flex: 1,
-                  padding: '4px 0',
-                  borderRadius: 6,
-                  border: '1px solid rgba(148,163,184,0.2)',
-                  background:
-                    (first.routing ?? 'straight') === rt
-                      ? 'rgba(56, 189, 248, 0.2)'
-                      : 'transparent',
-                  color: (first.routing ?? 'straight') === rt ? '#7dd3fc' : '#cbd5e1',
-                  fontSize: 10,
-                  textTransform: 'capitalize',
-                  cursor: 'pointer',
-                }}
-              >
-                {rt === 'orthogonal' ? 'Elbow' : rt}
+        <Section title="Routing">
+          <Segmented<ArrowRouting>
+            label="Routing"
+            value={first.routing ?? 'straight'}
+            onPick={(v) => updateSelectedStyle({ routing: v })}
+            options={[
+              { value: 'straight', label: 'Straight' },
+              { value: 'curved', label: 'Curved' },
+              { value: 'orthogonal', label: 'Elbow' },
+            ]}
+          />
+        </Section>
+      )}
+
+      {shapesSelected >= 2 && (
+        <Section title="Align">
+          <div className="dw-icon-row">
+            {ALIGN.map(({ mode, label, icon: Icon }) => (
+              <button key={mode} type="button" className="dw-icon-btn" onClick={() => alignSelected(mode)} title={label} aria-label={label}>
+                <Icon size={16} />
               </button>
             ))}
           </div>
-        </div>
+          {shapesSelected >= 3 && (
+            <div className="dw-icon-row">
+              <button
+                type="button"
+                className="dw-icon-btn dw-wide"
+                onClick={() => distributeSelected('horizontal')}
+                title="Equal horizontal spacing"
+              >
+                <AlignHorizontalDistributeCenter size={16} aria-hidden="true" />
+                <span>Space horizontally</span>
+              </button>
+              <button
+                type="button"
+                className="dw-icon-btn dw-wide"
+                onClick={() => distributeSelected('vertical')}
+                title="Equal vertical spacing"
+              >
+                <AlignVerticalDistributeCenter size={16} aria-hidden="true" />
+                <span>Space vertically</span>
+              </button>
+            </div>
+          )}
+        </Section>
       )}
 
-      <div>
-        <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Layers & Group</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-          <button
-            type="button"
-            onClick={bringToFront}
-            style={{
-              padding: '5px 6px',
-              borderRadius: 6,
-              border: '1px solid rgba(148,163,184,0.2)',
-              background: 'rgba(51, 65, 85, 0.45)',
-              color: '#e2e8f0',
-              fontSize: 11,
-              cursor: 'pointer',
-            }}
-          >
-            To Front
+      <Section title="Arrange">
+        <div className="dw-icon-row">
+          <button type="button" className="dw-icon-btn" onClick={bringToFront} title="Bring to front" aria-label="Bring to front">
+            <BringToFront size={16} />
           </button>
-          <button
-            type="button"
-            onClick={sendToBack}
-            style={{
-              padding: '5px 6px',
-              borderRadius: 6,
-              border: '1px solid rgba(148,163,184,0.2)',
-              background: 'rgba(51, 65, 85, 0.45)',
-              color: '#e2e8f0',
-              fontSize: 11,
-              cursor: 'pointer',
-            }}
-          >
-            To Back
+          <button type="button" className="dw-icon-btn" onClick={sendToBack} title="Send to back" aria-label="Send to back">
+            <SendToBack size={16} />
+          </button>
+          <button type="button" className="dw-icon-btn" onClick={duplicateSelected} title="Duplicate (⌘D)" aria-label="Duplicate">
+            <CopyPlus size={16} />
           </button>
           {selectedIds.length > 1 && (
-            <button
-              type="button"
-              onClick={groupSelected}
-              style={{
-                padding: '5px 6px',
-                borderRadius: 6,
-                border: '1px solid rgba(148,163,184,0.2)',
-                background: 'rgba(51, 65, 85, 0.45)',
-                color: '#e2e8f0',
-                fontSize: 11,
-                cursor: 'pointer',
-              }}
-            >
-              Group
+            <button type="button" className="dw-icon-btn" onClick={groupSelected} title="Group" aria-label="Group">
+              <Group size={16} />
             </button>
           )}
           {first.groupId && (
-            <button
-              type="button"
-              onClick={ungroupSelected}
-              style={{
-                padding: '5px 6px',
-                borderRadius: 6,
-                border: '1px solid rgba(148,163,184,0.2)',
-                background: 'rgba(51, 65, 85, 0.45)',
-                color: '#e2e8f0',
-                fontSize: 11,
-                cursor: 'pointer',
-              }}
-            >
-              Ungroup
+            <button type="button" className="dw-icon-btn" onClick={ungroupSelected} title="Ungroup" aria-label="Ungroup">
+              <Ungroup size={16} />
             </button>
           )}
+          <button type="button" className="dw-icon-btn is-danger" onClick={deleteSelected} title="Delete (Del)" aria-label="Delete">
+            <Trash size={16} />
+          </button>
         </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={deleteSelected}
-        style={{
-          padding: '6px 0',
-          borderRadius: 7,
-          border: '1px solid rgba(239, 68, 68, 0.35)',
-          background: 'rgba(239, 68, 68, 0.15)',
-          color: '#fca5a5',
-          fontSize: 11,
-          fontWeight: 600,
-          cursor: 'pointer',
-        }}
-      >
-        Delete Selected
-      </button>
-    </div>
+      </Section>
+    </aside>
   );
 }
