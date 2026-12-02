@@ -10,7 +10,6 @@ import {
 import { useArchitecture } from '../store/useArchitecture';
 import { useCanEdit } from '../store/useCanEdit';
 import { editCopy } from '../store/draftActions';
-import { AccountMenu } from './AccountMenu';
 import { LayerPanel } from './LayerPanel';
 import { Palette } from './Palette';
 import { StageBar } from './StageBar';
@@ -37,8 +36,6 @@ export function WorkbenchSidebar({
   const setArchitecture = useAtlasStore((s) => s.setArchitecture);
   const appMode = useAtlasStore((s) => s.appMode);
   const setAppMode = useAtlasStore((s) => s.setAppMode);
-  const theme = useAtlasStore((s) => s.theme);
-  const toggleTheme = useAtlasStore((s) => s.toggleTheme);
   const editorOpen = useAtlasStore((s) => s.editorOpen);
   const setEditorOpen = useAtlasStore((s) => s.setEditorOpen);
   const draftName = useAtlasStore((s) => s.draft?.name);
@@ -121,53 +118,25 @@ export function WorkbenchSidebar({
       {/* 1. Brand & Workspace Context */}
       <div className="rail-header">
         <div className="rail-brand-row">
-          <button
-            type="button"
-            className="brand"
-            title="Back to Atlas Landing Page"
-            onClick={() => {
-              if (window.location.pathname !== '/') {
-                window.history.pushState(null, '', '/');
-                window.dispatchEvent(new PopStateEvent('popstate'));
-              }
-            }}
-            style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
-          >
-            <span className="brand-reticle" aria-hidden="true">
-              ✛
-            </span>
-            <span className="brand-name">Atlas Infra</span>
-          </button>
-          <div className="rail-brand-actions">
+          {user ? (
             <button
               type="button"
-              className="rail-collapse-btn"
-              onClick={toggleTheme}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="workspace-pill"
+              onClick={onOpenCompanies}
+              title="Switch active company or manage members"
             >
-              {theme === 'dark' ? (
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <circle cx="8" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.3" />
-                  <path
-                    d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path
-                    d="M13.3 10.2A5.5 5.5 0 0 1 5.8 2.7a5.5 5.5 0 1 0 7.5 7.5Z"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+              <span className="workspace-pill-dot" />
+              <span className="workspace-pill-name">
+                {activeCompany ? activeCompany.name : 'Personal'}
+              </span>
+              {activeCompany && (
+                <span className="workspace-pill-role tabular">{activeCompany.myRole}</span>
               )}
             </button>
+          ) : (
+            <span className="rail-section-title">Workspace</span>
+          )}
+          <div className="rail-brand-actions">
             <button
               type="button"
               className="rail-collapse-btn"
@@ -184,30 +153,6 @@ export function WorkbenchSidebar({
           </div>
         </div>
 
-        <div className="rail-context-row">
-          {user && (
-            <button
-              type="button"
-              className="workspace-pill"
-              onClick={onOpenCompanies}
-              title="Switch active company or manage members"
-            >
-              <span className="workspace-pill-dot" />
-              <span className="workspace-pill-name">
-                {activeCompany ? activeCompany.name : 'Personal'}
-              </span>
-              {activeCompany && (
-                <span className="workspace-pill-role tabular">
-                  {activeCompany.myRole.toUpperCase()}
-                </span>
-              )}
-            </button>
-          )}
-          <AccountMenu
-            onOpenCompanies={onOpenCompanies}
-            onOpenSaveModal={() => onOpenSaveModal('create')}
-          />
-        </div>
       </div>
 
       {/* 2. Architecture Gallery Switcher */}

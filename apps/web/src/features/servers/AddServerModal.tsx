@@ -15,14 +15,14 @@ interface AddServerModalProps {
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  background: '#0e1013',
-  borderTop: '1px solid #070809',
-  borderLeft: '1px solid #08090b',
-  borderRight: '1px solid #262930',
-  borderBottom: '1px solid #2a2e36',
+  background: 'var(--bg-inset)',
+  borderTop: '1px solid var(--border)',
+  borderLeft: '1px solid var(--border)',
+  borderRight: '1px solid var(--border)',
+  borderBottom: '1px solid var(--border)',
   borderRadius: 4,
   padding: '7px 10px',
-  color: '#f3f4f6',
+  color: 'var(--ink-primary)',
   fontSize: 12,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
   outline: 'none',
@@ -32,7 +32,7 @@ const labelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: 10,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-  color: '#8b929e',
+  color: 'var(--ink-muted)',
   marginBottom: 4,
   fontWeight: 700,
   letterSpacing: '0.05em',
@@ -115,7 +115,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
         position: 'fixed',
         inset: 0,
         zIndex: 60,
-        background: 'rgba(2, 6, 23, 0.72)',
+        background: 'rgb(0 0 0 / 0.5)',
         backdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
@@ -131,15 +131,15 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
           maxWidth: 740,
           maxHeight: '90vh',
           overflowY: 'auto',
-          background: '#191b1f',
-          borderTop: '1px solid #2e323b',
-          borderLeft: '1px solid #2a2d35',
-          borderRight: '1px solid #0b0c0e',
-          borderBottom: '1px solid #090a0c',
-          boxShadow: '0 24px 48px rgba(0,0,0,0.7)',
+          background: 'var(--bg-card)',
+          borderTop: '1px solid var(--border)',
+          borderLeft: '1px solid var(--border)',
+          borderRight: '1px solid var(--border)',
+          borderBottom: '1px solid var(--border)',
+          boxShadow: 'var(--shadow-popover)',
           borderRadius: 6,
           padding: 22,
-          color: '#f3f4f6',
+          color: 'var(--ink-primary)',
           display: 'flex',
           flexDirection: 'column',
           gap: 18,
@@ -153,7 +153,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#94a3b8',
+              color: 'var(--ink-muted)',
               fontSize: 18,
               cursor: 'pointer',
             }}
@@ -167,9 +167,9 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
             style={{
               padding: '8px 12px',
               borderRadius: 8,
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              color: '#fca5a5',
+              background: 'var(--status-bad-bg)',
+              border: '1px solid var(--status-bad-border)',
+              color: 'var(--status-bad)',
               fontSize: 12,
             }}
           >
@@ -179,7 +179,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
 
         {/* 1. Basic Info */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--signal-accent)', textTransform: 'uppercase' }}>
             1. Basic Info
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -238,7 +238,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
 
         {/* 2. Hardware Specs */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--signal-accent)', textTransform: 'uppercase' }}>
             2. Hardware Specs
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
@@ -325,7 +325,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
           </div>
 
           {hasGpu && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingLeft: 10, borderLeft: '2px solid rgba(56,189,248,0.35)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingLeft: 10, borderLeft: '2px solid var(--signal-accent-border)' }}>
               {gpus.map((gpu, idx) => (
                 <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: 8 }}>
                   <input
@@ -366,8 +366,8 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                     type="button"
                     onClick={() => setGpus(gpus.filter((_, i) => i !== idx))}
                     style={{
-                      background: 'rgba(239,68,68,0.15)',
-                      color: '#fca5a5',
+                      background: 'var(--status-bad-bg)',
+                      color: 'var(--status-bad)',
                       border: 'none',
                       borderRadius: 6,
                       padding: '0 10px',
@@ -383,9 +383,9 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 onClick={() => setGpus([...gpus, { model: '', vramGb: 24, count: 1 }])}
                 style={{
                   alignSelf: 'flex-start',
-                  background: 'rgba(56,189,248,0.15)',
-                  color: '#7dd3fc',
-                  border: '1px solid rgba(56,189,248,0.3)',
+                  background: 'var(--signal-accent-subtle)',
+                  color: 'var(--signal-accent)',
+                  border: '1px solid var(--signal-accent-border)',
                   borderRadius: 6,
                   padding: '4px 10px',
                   fontSize: 12,
@@ -400,7 +400,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
 
         {/* 3. Additional Details */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--signal-accent)', textTransform: 'uppercase' }}>
             3. Additional Details
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
@@ -455,8 +455,8 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 type="button"
                 onClick={() => setMetadata(metadata.filter((_, i) => i !== idx))}
                 style={{
-                  background: 'rgba(239,68,68,0.15)',
-                  color: '#fca5a5',
+                  background: 'var(--status-bad-bg)',
+                  color: 'var(--status-bad)',
                   border: 'none',
                   borderRadius: 6,
                   padding: '0 10px',
@@ -472,9 +472,9 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
             onClick={() => setMetadata([...metadata, { key: '', value: '' }])}
             style={{
               alignSelf: 'flex-start',
-              background: 'rgba(51,65,85,0.5)',
-              color: '#cbd5e1',
-              border: '1px solid rgba(148,163,184,0.2)',
+              background: 'var(--border)',
+              color: 'var(--ink-secondary)',
+              border: '1px solid var(--bg-inset)',
               borderRadius: 6,
               padding: '4px 10px',
               fontSize: 12,
@@ -487,7 +487,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
 
         {/* 4. Nested Virtualization (VMs & K8s) */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--signal-accent)', textTransform: 'uppercase' }}>
             4. Virtual Machines & Kubernetes Clusters
           </div>
 
@@ -500,7 +500,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 gap: 6,
                 padding: 8,
                 borderRadius: 8,
-                background: 'rgba(15, 23, 42, 0.7)',
+                background: 'rgb(0 0 0 / 0.5)',
               }}
             >
               <input
@@ -564,8 +564,8 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 type="button"
                 onClick={() => setVms(vms.filter((_, i) => i !== idx))}
                 style={{
-                  background: 'rgba(239,68,68,0.15)',
-                  color: '#fca5a5',
+                  background: 'var(--status-bad-bg)',
+                  color: 'var(--status-bad)',
                   border: 'none',
                   borderRadius: 6,
                   padding: '0 8px',
@@ -586,7 +586,7 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 gap: 6,
                 padding: 8,
                 borderRadius: 8,
-                background: 'rgba(15, 23, 42, 0.7)',
+                background: 'rgb(0 0 0 / 0.5)',
               }}
             >
               <input
@@ -630,8 +630,8 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 type="button"
                 onClick={() => setK8sClusters(k8sClusters.filter((_, i) => i !== idx))}
                 style={{
-                  background: 'rgba(239,68,68,0.15)',
-                  color: '#fca5a5',
+                  background: 'var(--status-bad-bg)',
+                  color: 'var(--status-bad)',
                   border: 'none',
                   borderRadius: 6,
                   padding: '0 8px',
@@ -653,9 +653,9 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 ])
               }
               style={{
-                background: 'rgba(56,189,248,0.15)',
-                color: '#7dd3fc',
-                border: '1px solid rgba(56,189,248,0.3)',
+                background: 'var(--signal-accent-subtle)',
+                color: 'var(--signal-accent)',
+                border: '1px solid var(--signal-accent-border)',
                 borderRadius: 6,
                 padding: '5px 10px',
                 fontSize: 12,
@@ -673,9 +673,9 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
                 ])
               }
               style={{
-                background: 'rgba(168,85,247,0.15)',
-                color: '#d8b4fe',
-                border: '1px solid rgba(168,85,247,0.3)',
+                background: 'var(--bg-inset)',
+                color: 'var(--layer-compute)',
+                border: '1px solid var(--border)',
                 borderRadius: 6,
                 padding: '5px 10px',
                 fontSize: 12,
@@ -693,8 +693,8 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
             onClick={onClose}
             style={{
               background: 'transparent',
-              border: '1px solid rgba(148,163,184,0.25)',
-              color: '#cbd5e1',
+              border: '1px solid var(--border)',
+              color: 'var(--ink-secondary)',
               borderRadius: 8,
               padding: '8px 16px',
               fontSize: 13,
@@ -707,9 +707,9 @@ export function AddServerModal({ open, onClose, onSubmit }: AddServerModalProps)
             type="submit"
             disabled={submitting}
             style={{
-              background: '#d97706',
-              border: '1px solid #f59e0b',
-              color: '#111215',
+              background: 'var(--primary)',
+              border: '1px solid var(--signal-accent)',
+              color: 'var(--primary-foreground)',
               borderRadius: 4,
               padding: '8px 18px',
               fontSize: 12,

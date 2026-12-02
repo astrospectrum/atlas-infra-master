@@ -531,14 +531,14 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button
                 type="button"
-                className="atlas-btn-secondary"
+                className="btn btn-outline"
                 onClick={() => setPendingConn(null)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="atlas-btn-primary"
+                className="btn btn-primary"
                 onClick={() => {
                   const { source, target } = pendingConn;
                   const severity = pendingConn.validation.severity as 'error' | 'warning';

@@ -6,6 +6,7 @@ import { deleteEdge, deleteItem, renameId, setField, type GroupField, type NodeF
 import { useAtlasStore } from '../store/useAtlasStore';
 import { useStagedView } from '../store/useStagedView';
 import { useCanEdit } from '../store/useCanEdit';
+import { NodeIcon, layerClass } from '../ui/NodeIcon';
 
 /** How long typing pauses before a text field is written to the YAML. */
 const TYPING_COMMIT_MS = 500;
@@ -163,14 +164,15 @@ export function Inspector() {
   const layerOptions = LAYER_IDS.map((l) => ({ value: l, label: LAYERS[l].label }));
   const label = (id: string) => arch.nodes.find((x) => x.id === id)?.label ?? id;
 
-  const info = node ? NODE_TYPES[node.type] : undefined;
 
   return (
     // Remount per item so local field state never leaks between selections.
     <aside className="panel detail-card inspector" key={item.id}>
       <div className="panel-title">
         {node ? (
-          <span className="glyph">{info?.glyph}</span>
+          <span className={`glyph node-tile ${layerClass(node.layer)}`}>
+            <NodeIcon type={node.type} size={16} />
+          </span>
         ) : (
           <span className="kind">{(item as Group).kind}</span>
         )}
@@ -299,7 +301,7 @@ function NodeFields({
       <Row label="Type">
         <SelectField<NodeType>
           value={node.type}
-          options={NODE_TYPE_IDS.map((t) => ({ value: t, label: `${NODE_TYPES[t].glyph} ${NODE_TYPES[t].label}` }))}
+          options={NODE_TYPE_IDS.map((t) => ({ value: t, label: NODE_TYPES[t].label }))}
           onCommit={(v) => v && setType(v)}
         />
       </Row>

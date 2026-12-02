@@ -6,6 +6,7 @@ import { addGroup, addNode } from '@atlas/shared';
 import { useAtlasStore } from '../store/useAtlasStore';
 import { useStagedView } from '../store/useStagedView';
 import { useCanEdit } from '../store/useCanEdit';
+import { NodeIcon, layerClass } from '../ui/NodeIcon';
 
 /** Drag payload between the palette and the canvas. */
 export const PALETTE_MIME = 'application/x-atlas-palette';
@@ -65,7 +66,9 @@ export function Palette() {
                     onClick={() => runEdit((text, ctx) => addNode(text, ctx, { type: t, group: targetGroup() }))}
                     title={`${info.description} (${LAYERS[DEFAULT_NODE_LAYER[t]].label} layer)`}
                   >
-                    <span className="palette-glyph">{info.glyph}</span>
+                    <span className={`palette-glyph node-tile ${layerClass(DEFAULT_NODE_LAYER[t])}`}>
+                      <NodeIcon type={t} size={14} />
+                    </span>
                     <span className="palette-label">{info.label}</span>
                   </button>
                 );
