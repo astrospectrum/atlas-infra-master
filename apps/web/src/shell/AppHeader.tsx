@@ -91,7 +91,7 @@ export function AppHeader({
       {onSearch && (
         <button type="button" className="btn btn-outline btn-sm app-search" onClick={onSearch}>
           <Search size={16} aria-hidden="true" />
-          <span className="app-search-label">Search architectures…</span>
+          <span className="app-search-label">Search or run a command…</span>
           <kbd className="kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
           <kbd className="kbd">K</kbd>
         </button>

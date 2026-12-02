@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import {
   applyNodeChanges,
   Background,
+  MiniMap,
   ReactFlow,
   useReactFlow,
   type Connection,
@@ -12,6 +13,17 @@ import {
   type OnNodeDrag,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { toPng, toSvg } from 'html-to-image';
+import {
+  Download,
+  HelpCircle,
+  LayoutGrid,
+  Map as MapIcon,
+  Maximize,
+  Minus,
+  Plus,
+  ScanSearch,
+} from 'lucide-react';
 import { isDraftBackedState, useAtlasStore } from '../store/useAtlasStore';
 import { useStagedView } from '../store/useStagedView';
 import { filterByLayers } from '../layout/filter';
@@ -77,6 +89,50 @@ function subtree(nodes: AtlasNode[], rootId: string): Set<string> {
 }
 
 const nodeTypes = { infra: InfraNodeView, zone: GroupNodeView };
+const MINIMAP_KEY = 'atlas.minimap.v1';
+const EXPORT_PAD = 48;
+
+function readMinimapPref(): boolean {
+  try {
+    return localStorage.getItem(MINIMAP_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function slugify(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'architecture';
+}
+
+function download(dataUrl: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/** The neighbour whose centre lies most directly in the arrow's direction, near ones first. */
+function nearestInDirection(
+  from: { x: number; y: number },
+  candidates: { id: string; x: number; y: number }[],
+  dir: { x: number; y: number },
+): string | null {
+  let best: { id: string; score: number } | null = null;
+  for (const c of candidates) {
+    const dx = c.x - from.x;
+    const dy = c.y - from.y;
+    const along = dx * dir.x + dy * dir.y;
+    if (along <= 1) continue;
+    const across = Math.abs(dx * dir.y - dy * dir.x);
+    // Prefer nodes in a 45° cone; sideways distance costs twice as much as forward distance.
+    if (across > along * 1.2) continue;
+    const score = along + across * 2;
+    if (!best || score < best.score) best = { id: c.id, score };
+  }
+  return best?.id ?? null;
+}
 const FIT: FitViewOptions = { padding: 0.1 };
 /** Matches the CSS transition on nodes while `.animating` is set. */
 const MOVE_MS = 300;
@@ -97,7 +153,14 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
   const redo = useAtlasStore((s) => s.redo);
   const notice = useAtlasStore((s) => s.notice);
   const setNotice = useAtlasStore((s) => s.setNotice);
-  const { fitView, zoomIn, zoomOut, screenToFlowPosition } = useReactFlow();
+  const { fitView, zoomIn, zoomOut, screenToFlowPosition, getNodes, getInternalNode, getNodesBounds } =
+    useReactFlow();
+  const canvasRequest = useAtlasStore((s) => s.canvasRequest);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const handledRequest = useRef(0);
+  const [minimapOpen, setMinimapOpen] = useState(readMinimapPref);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { canEdit } = useCanEdit();
 
   const [nodes, setNodes] = useState<AtlasNode[]>([]);
@@ -402,6 +465,137 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
     };
   }, [nodes, edges, trace, traceStep, diff, dropTarget, canEdit, selectedEdge]);
 
+  const toggleMinimap = useCallback(() => {
+    setMinimapOpen((open) => {
+      try {
+        localStorage.setItem(MINIMAP_KEY, open ? 'off' : 'on');
+      } catch {
+        // Preference only.
+      }
+      return !open;
+    });
+  }, []);
+
+  const fitToSelection = useCallback(() => {
+    if (!selectedId) return;
+    fitView({ nodes: [{ id: selectedId }], duration: MOVE_MS, padding: 0.6, maxZoom: 1.4 });
+  }, [selectedId, fitView]);
+
+  const exportImage = useCallback(
+    async (format: 'png' | 'svg') => {
+      const viewport = rootRef.current?.querySelector<HTMLElement>('.react-flow__viewport');
+      const all = getNodes();
+      if (!viewport || all.length === 0) return;
+      setExporting(true);
+      setExportOpen(false);
+      try {
+        const b = getNodesBounds(all);
+        const width = Math.ceil(b.width + EXPORT_PAD * 2);
+        const height = Math.ceil(b.height + EXPORT_PAD * 2);
+        const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-canvas').trim() || '#ffffff';
+        const options = {
+          backgroundColor: bg,
+          width,
+          height,
+          pixelRatio: 2,
+          style: {
+            width: `${width}px`,
+            height: `${height}px`,
+            transform: `translate(${EXPORT_PAD - b.x}px, ${EXPORT_PAD - b.y}px) scale(1)`,
+          },
+        };
+        const render = format === 'png' ? toPng : toSvg;
+        let dataUrl: string;
+        try {
+          dataUrl = await render(viewport, options);
+        } catch {
+          // Web fonts can fail to embed (offline, blocked CDN); fall back to system fonts.
+          dataUrl = await render(viewport, { ...options, skipFonts: true });
+        }
+        const stageSuffix = view?.stage ? `-${slugify(view.stage.label)}` : '';
+        download(dataUrl, `${slugify(arch?.name ?? 'architecture')}${stageSuffix}.${format}`);
+        setNotice(`Exported ${format.toUpperCase()}`);
+      } catch {
+        setNotice(`Could not export ${format.toUpperCase()}`);
+      } finally {
+        setExporting(false);
+      }
+    },
+    [getNodes, getNodesBounds, arch, view, setNotice],
+  );
+
+  // Requests from outside the canvas (command palette, guide). A focus waits until its node is laid out.
+  useEffect(() => {
+    const req = canvasRequest;
+    if (!req || req.nonce <= handledRequest.current) return;
+    if (req.kind === 'focus-node') {
+      if (!nodes.some((n) => n.id === req.id)) return;
+      handledRequest.current = req.nonce;
+      window.setTimeout(
+        () => fitView({ nodes: [{ id: req.id }], duration: MOVE_MS, padding: 0.6, maxZoom: 1.4 }),
+        60,
+      );
+      return;
+    }
+    if (nodes.length === 0) return;
+    handledRequest.current = req.nonce;
+    if (req.kind === 'fit-all') window.setTimeout(() => fitView({ ...FIT, duration: MOVE_MS }), 60);
+    else if (req.kind === 'fit-selection') fitToSelection();
+    else if (req.kind === 'export') void exportImage(req.format);
+  }, [canvasRequest, nodes, fitView, fitToSelection, exportImage]);
+
+  // Alt+Arrow walks between components; F fits the selection; M toggles the minimap.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isEditable(e.target) || e.ctrlKey || e.metaKey) return;
+      if (e.altKey && e.key.startsWith('Arrow')) {
+        const infra = getNodes().filter((n) => n.type === 'infra' && !n.hidden);
+        if (infra.length === 0) return;
+        e.preventDefault();
+        const centre = (id: string) => {
+          const n = getInternalNode(id);
+          if (!n) return null;
+          const w = n.measured.width ?? 0;
+          const h = n.measured.height ?? 0;
+          return { x: n.internals.positionAbsolute.x + w / 2, y: n.internals.positionAbsolute.y + h / 2 };
+        };
+        const current = selectedId ? centre(selectedId) : null;
+        let next: string | null;
+        if (!current) {
+          next = infra[0].id;
+        } else {
+          const dirs: Record<string, { x: number; y: number }> = {
+            ArrowUp: { x: 0, y: -1 },
+            ArrowDown: { x: 0, y: 1 },
+            ArrowLeft: { x: -1, y: 0 },
+            ArrowRight: { x: 1, y: 0 },
+          };
+          const points = infra
+            .filter((n) => n.id !== selectedId)
+            .map((n) => ({ id: n.id, ...(centre(n.id) ?? { x: 0, y: 0 }) }));
+          next = nearestInDirection(current, points, dirs[e.key] ?? { x: 0, y: 0 });
+        }
+        if (next) {
+          select(next);
+          setSelectedEdge(null);
+          fitView({ nodes: [{ id: next }], duration: 200, padding: 0.8, maxZoom: 1.2, minZoom: 0.5 });
+        }
+        return;
+      }
+      if (e.altKey || e.shiftKey) return;
+      if (e.key === 'f' || e.key === 'F') {
+        if (!selectedId) return;
+        e.preventDefault();
+        fitToSelection();
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        toggleMinimap();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [getNodes, getInternalNode, selectedId, select, fitView, fitToSelection, toggleMinimap]);
+
   const onNodeClick: NodeMouseHandler = (_, node) => {
     select(node.id);
     setSelectedEdge(null);
@@ -410,6 +604,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
 
   return (
     <div
+      ref={rootRef}
       className={`canvas${animating ? ' animating' : ''}${canEdit ? ' editing' : ''}${connecting ? ' connecting' : ''}`}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -465,6 +660,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
           select(null);
           setSelectedEdge(null);
           setShortcutsOpen(false);
+          setExportOpen(false);
         }}
         onNodesChange={onNodesChange}
         onNodeDrag={onNodeDrag}
@@ -481,7 +677,23 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
         proOptions={{ hideAttribution: true }}
         colorMode={theme}
       >
-        <Background gap={24} size={1} color={theme === 'dark' ? '#262A33' : '#DCDAD2'} />
+        <Background gap={24} size={1} color={theme === 'dark' ? 'oklch(1 0 0 / 9%)' : 'oklch(0.88 0 0)'} />
+        {minimapOpen && (
+          <MiniMap
+            className="atlas-minimap"
+            position="bottom-left"
+            pannable
+            zoomable
+            ariaLabel="Diagram overview"
+            nodeClassName={(n) => {
+              const node = n as AtlasNode;
+              if (node.type === 'zone') return 'minimap-zone';
+              const layer = (node.data as { node?: { layer?: string } }).node?.layer ?? 'services';
+              return `minimap-infra mini-${layer}${node.id === selectedId ? ' mini-selected' : ''}`;
+            }}
+            nodeBorderRadius={4}
+          />
+        )}
       </ReactFlow>
 
       {pendingConn && (
@@ -574,7 +786,19 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
               </div>
               <div className="shortcut-row">
                 <dt className="tabular">⌘K</dt>
-                <dd>Switch architecture</dd>
+                <dd>Command palette</dd>
+              </div>
+              <div className="shortcut-row">
+                <dt className="tabular">⌥ + arrows</dt>
+                <dd>Move between components</dd>
+              </div>
+              <div className="shortcut-row">
+                <dt className="tabular">F</dt>
+                <dd>Zoom to selection</dd>
+              </div>
+              <div className="shortcut-row">
+                <dt className="tabular">M</dt>
+                <dd>Toggle minimap</dd>
               </div>
               <div className="shortcut-row">
                 <dt className="tabular">Esc</dt>
@@ -584,6 +808,16 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
           </div>
         )}
 
+        {exportOpen && (
+          <div className="export-popover" role="menu" aria-label="Export diagram">
+            <button type="button" role="menuitem" onClick={() => void exportImage('png')}>
+              PNG image <span>2× resolution</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => void exportImage('svg')}>
+              SVG vector <span>scales without blur</span>
+            </button>
+          </div>
+        )}
         <div className="corner-control-group">
           <button
             type="button"
@@ -595,27 +829,14 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
             }}
             title="Auto-arrange layout"
             aria-label="Auto-arrange layout"
-            style={{ width: 'auto', padding: '0 8px', fontSize: 11, fontFamily: 'var(--font-mono)' }}
           >
-            Auto
+            <LayoutGrid size={15} />
           </button>
-          <button
-            type="button"
-            className="corner-btn"
-            onClick={() => zoomIn({ duration: 200 })}
-            title="Zoom in"
-            aria-label="Zoom in"
-          >
-            +
+          <button type="button" className="corner-btn" onClick={() => zoomOut({ duration: 200 })} title="Zoom out" aria-label="Zoom out">
+            <Minus size={15} />
           </button>
-          <button
-            type="button"
-            className="corner-btn"
-            onClick={() => zoomOut({ duration: 200 })}
-            title="Zoom out"
-            aria-label="Zoom out"
-          >
-            −
+          <button type="button" className="corner-btn" onClick={() => zoomIn({ duration: 200 })} title="Zoom in" aria-label="Zoom in">
+            <Plus size={15} />
           </button>
           <button
             type="button"
@@ -624,17 +845,54 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
             title="Fit diagram to view"
             aria-label="Fit view"
           >
-            ⊡
+            <Maximize size={15} />
+          </button>
+          <button
+            type="button"
+            className="corner-btn"
+            onClick={fitToSelection}
+            disabled={!selectedId}
+            title="Zoom to selection (F)"
+            aria-label="Zoom to selection"
+          >
+            <ScanSearch size={15} />
+          </button>
+          <button
+            type="button"
+            className={`corner-btn${minimapOpen ? ' active' : ''}`}
+            onClick={toggleMinimap}
+            title="Minimap (M)"
+            aria-label="Toggle minimap"
+            aria-pressed={minimapOpen}
+          >
+            <MapIcon size={15} />
+          </button>
+          <button
+            type="button"
+            className={`corner-btn${exportOpen ? ' active' : ''}`}
+            onClick={() => {
+              setExportOpen((o) => !o);
+              setShortcutsOpen(false);
+            }}
+            disabled={exporting}
+            title="Export image"
+            aria-label="Export image"
+            aria-expanded={exportOpen}
+          >
+            <Download size={15} />
           </button>
           <button
             type="button"
             className={`corner-btn${shortcutsOpen ? ' active' : ''}`}
-            onClick={() => setShortcutsOpen((o) => !o)}
+            onClick={() => {
+              setShortcutsOpen((o) => !o);
+              setExportOpen(false);
+            }}
             title="Keyboard shortcuts"
             aria-label="Keyboard shortcuts"
             aria-expanded={shortcutsOpen}
           >
-            ?
+            <HelpCircle size={15} />
           </button>
         </div>
       </div>

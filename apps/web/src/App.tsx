@@ -16,6 +16,8 @@ import { SaveArchitectureModal } from './components/SaveArchitectureModal';
 import { WorkbenchSidebar } from './components/WorkbenchSidebar';
 import { AppHeader, VIEW_PATHS, viewFromPath, type AppView } from './shell/AppHeader';
 import { GuidePage } from './guide/GuidePage';
+import { CommandPalette } from './shell/CommandPalette';
+import { StageCompare } from './components/StageCompare';
 
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
@@ -44,6 +46,7 @@ export default function App() {
   const [view, setView] = useState<AppView>(() => viewFromPath(window.location.pathname));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [companyDrawerOpen, setCompanyDrawerOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [saveModal, setSaveModal] = useState<{ open: boolean; mode: 'create' | 'settings' }>({
     open: false,
     mode: 'create',
@@ -63,11 +66,7 @@ export default function App() {
     window.scrollTo(0, 0);
   }, []);
 
-  const focusSwitcher = useCallback(() => {
-    if (view !== 'studio') navigate('studio');
-    setSidebarCollapsed(false);
-    window.setTimeout(() => selectRef.current?.focus(), 30);
-  }, [view, navigate]);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
 
   const openStudio = useCallback(
     (id: string, options?: { stage?: number; trace?: boolean }) => {
@@ -98,10 +97,10 @@ export default function App() {
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        focusSwitcher();
+        setPaletteOpen((o) => !o);
         return;
       }
-      if (view !== 'studio') return;
+      if (view !== 'studio' || paletteOpen) return;
 
       if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey && !isInput) {
         e.preventDefault();
@@ -116,7 +115,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, focusSwitcher, selectedId, select, stopTrace, companyDrawerOpen, saveModal.open]);
+  }, [view, paletteOpen, selectedId, select, stopTrace, companyDrawerOpen, saveModal.open]);
 
   const onShare = async () => {
     const url =
@@ -137,6 +136,12 @@ export default function App() {
 
   const overlays = (
     <>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        view={view}
+        onNavigate={navigate}
+      />
       <CompanyDrawer open={companyDrawerOpen} onClose={() => setCompanyDrawerOpen(false)} />
       <SaveArchitectureModal
         open={saveModal.open}
@@ -152,7 +157,7 @@ export default function App() {
       onNavigate={navigate}
       onOpenCompanies={() => setCompanyDrawerOpen(true)}
       onOpenSaveModal={() => setSaveModal({ open: true, mode: 'create' })}
-      onSearch={focusSwitcher}
+      onSearch={openPalette}
       context={
         view === 'studio' && arch ? (
           <span className="app-crumb" title={arch.name}>
@@ -165,9 +170,12 @@ export default function App() {
 
   if (view === 'draw') {
     return (
-      <Suspense fallback={<div className="page-loading" />}>
-        <DrawPage onBackToApp={() => navigate('studio')} />
-      </Suspense>
+      <>
+        <Suspense fallback={<div className="page-loading" />}>
+          <DrawPage onBackToApp={() => navigate('studio')} />
+        </Suspense>
+        {overlays}
+      </>
     );
   }
 
@@ -225,6 +233,7 @@ export default function App() {
             />
           </ReactFlowProvider>
           <DetailCard />
+          <StageCompare />
         </main>
       </div>
       {overlays}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { webEvolution } from '../architectures/web-evolution.js';
 import { simpleWebApp } from '../architectures/simple-web-app.js';
-import { resolveStage } from './stages.js';
+import { diffStages, resolveStage } from './stages.js';
 import { parseArchitectureText } from './parse.js';
 
 const at = (i: number) => resolveStage(webEvolution, i);
@@ -113,5 +113,38 @@ describe('stage validation', () => {
   it('rejects since after until', () => {
     const d = parseArchitectureText(staged('  - { id: b, label: B, type: vm, layer: compute, why: y, since: s2, until: s1 }')).diagnostics[0];
     expect(d.message).toBe('"since" comes after "until"');
+  });
+});
+
+describe('diffStages', () => {
+  it('matches the per-stage diff for neighbouring stages', () => {
+    const viaResolve = resolveStage(webEvolution, 2).diff;
+    const direct = diffStages(webEvolution, 1, 2);
+    expect(direct.addedNodes.map((n) => n.id)).toEqual(viaResolve.addedNodes.map((n) => n.id));
+    expect(direct.removedNodes.map((n) => n.id)).toEqual(viaResolve.removedNodes.map((n) => n.id));
+    expect(direct.changedNodes).toEqual(viaResolve.changedNodes);
+  });
+
+  it('compares stages that are far apart', () => {
+    const d = diffStages(webEvolution, 0, 4);
+    const first = resolveStage(webEvolution, 0).arch.nodes.map((n) => n.id);
+    const last = resolveStage(webEvolution, 4).arch.nodes.map((n) => n.id);
+    expect(d.addedNodes.map((n) => n.id).sort()).toEqual(last.filter((id) => !first.includes(id)).sort());
+    expect(d.removedNodes.map((n) => n.id).sort()).toEqual(first.filter((id) => !last.includes(id)).sort());
+  });
+
+  it('is the mirror image when the order is reversed', () => {
+    const forward = diffStages(webEvolution, 1, 3);
+    const backward = diffStages(webEvolution, 3, 1);
+    expect(backward.addedNodes.map((n) => n.id).sort()).toEqual(forward.removedNodes.map((n) => n.id).sort());
+    expect(backward.removedNodes.map((n) => n.id).sort()).toEqual(forward.addedNodes.map((n) => n.id).sort());
+  });
+
+  it('is empty for one stage against itself and for an architecture without stages', () => {
+    const same = diffStages(webEvolution, 2, 2);
+    expect(same.addedNodes).toEqual([]);
+    expect(same.removedNodes).toEqual([]);
+    expect(same.changedNodes).toEqual([]);
+    expect(diffStages(simpleWebApp, 0, 1).addedNodes).toEqual([]);
   });
 });
