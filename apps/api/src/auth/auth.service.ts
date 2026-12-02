@@ -44,7 +44,7 @@ export class AuthService {
     const authUrl = this.googleOAuth.buildAuthorizationUrl(state, redirectUri);
     return { authUrl, signedStateCookie: signedCookie };
   }
-
+  
   async handleGoogleCallback(
     code: string,
     state: string,

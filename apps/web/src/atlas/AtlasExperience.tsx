@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import type { AuthUserDto } from '@atlas/shared';
+import { api } from '../api/client';
 import { ARCHITECTURE_TIERS, type ArchitectureTier } from './atlasData';
 import { MigrationMatrixDrawer } from './MigrationMatrixDrawer';
 import { ScaleSimulator } from './ScaleSimulator';
@@ -7,15 +9,22 @@ import { ServerRackHero } from './ServerRackHero';
 
 interface AtlasExperienceProps {
   onEnterBlueprint: (blueprintArchId?: string) => void;
+  onEnterDraw: () => void;
+  onEnterServers: () => void;
 }
 
 const MECHANICAL_EASE = [0.16, 1, 0.3, 1] as const;
 
-export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
+export function AtlasExperience({ onEnterBlueprint, onEnterDraw, onEnterServers }: AtlasExperienceProps) {
   const [scaleValue, setScaleValue] = useState(14);
   const [matrixOpen, setMatrixOpen] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [transitionLabel, setTransitionLabel] = useState('');
+  const [user, setUser] = useState<AuthUserDto | null>(null);
+
+  useEffect(() => {
+    void api.auth.getMe().then(setUser).catch(() => setUser(null));
+  }, []);
 
   const handleSelectTier = (tier: ArchitectureTier) => {
     if (transitioning) return;
@@ -70,20 +79,46 @@ export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
           <span className="atlas-brand-mark" aria-hidden="true" />
           <div>
             <div className="atlas-brand-title">ATLAS INFRA</div>
-            <div className="atlas-mono-label">INFRASTRUCTURE ARCHITECTURE ATLAS // REV 4.2</div>
+            <div className="atlas-mono-label">Infrastructure Atlas</div>
           </div>
         </div>
 
         <div className="atlas-header-actions">
           <button type="button" className="atlas-btn-secondary" onClick={() => setMatrixOpen(true)}>
-            Decision Matrix
+            Compare Tiers
           </button>
+          <button type="button" className="atlas-btn-secondary" onClick={onEnterDraw}>
+            Draw
+          </button>
+          <button type="button" className="atlas-btn-secondary" onClick={onEnterServers}>
+            Servers
+          </button>
+          {user ? (
+            <button
+              type="button"
+              className="atlas-btn-secondary"
+              onClick={async () => {
+                await api.auth.logout();
+                setUser(null);
+              }}
+            >
+              {user.name} · Sign out
+            </button>
+          ) : (
+            <a
+              href={api.auth.getGoogleLoginUrl()}
+              className="atlas-btn-secondary"
+              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+            >
+              Sign in / Sign up
+            </a>
+          )}
           <button
             type="button"
             className="atlas-btn-primary"
             onClick={handleEnterDirect}
           >
-            Enter Blueprint Studio
+            Open Dashboard
           </button>
         </div>
       </header>
@@ -97,15 +132,15 @@ export function AtlasExperience({ onEnterBlueprint }: AtlasExperienceProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: MECHANICAL_EASE }}
           >
-            <div className="atlas-mono-label">INTERACTIVE HARDWARE TOPOLOGY</div>
+            <div className="atlas-mono-label">Server Architecture</div>
             <h1 className="atlas-hero-h1">
-              Scale your stack with
+              Plan and manage your
               <br />
-              architectural precision.
+              infrastructure.
             </h1>
             <p className="atlas-hero-sub">
-              Hover any modular server blade to inspect capacity and stack specs. Click a unit to
-              zoom into its interactive blueprint, or scrub the scale simulator below.
+              Select a server tier to inspect its capacity and layout, or open the blueprint and
+              drawing tools.
             </p>
 
             {/* Quick-select Hardware Tier Index */}

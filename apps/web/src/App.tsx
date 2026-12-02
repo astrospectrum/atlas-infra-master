@@ -19,6 +19,8 @@ import { AtlasExperience } from './atlas/AtlasExperience';
 
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
+const DrawPage = lazy(() => import('./features/draw/DrawPage'));
+const ServersPage = lazy(() => import('./features/servers/ServersPage'));
 
 export default function App() {
   useDraftSync();
@@ -37,14 +39,18 @@ export default function App() {
 
   const arch = useArchitecture();
 
-  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint'>(() =>
-    window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas',
-  );
+  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint' | 'draw' | 'servers'>(() => {
+    if (window.location.pathname.startsWith('/draw')) return 'draw';
+    if (window.location.pathname.startsWith('/servers')) return 'servers';
+    return window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas';
+  });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     const onPopState = () => {
-      setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
+      if (window.location.pathname.startsWith('/draw')) setViewMode('draw');
+      else if (window.location.pathname.startsWith('/servers')) setViewMode('servers');
+      else setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -107,9 +113,21 @@ export default function App() {
     }
   };
 
+  const navigateToDraw = () => {
+    window.history.pushState({}, '', '/draw');
+    setViewMode('draw');
+  };
+
+  const navigateToServers = () => {
+    window.history.pushState({}, '', '/servers');
+    setViewMode('servers');
+  };
+
   if (viewMode === 'atlas') {
     return (
       <AtlasExperience
+        onEnterDraw={navigateToDraw}
+        onEnterServers={navigateToServers}
         onEnterBlueprint={(blueprintArchId) => {
           if (blueprintArchId) setArchitecture(blueprintArchId);
           if (!window.location.pathname.startsWith('/dashboard')) {
@@ -121,6 +139,32 @@ export default function App() {
     );
   }
 
+  if (viewMode === 'draw') {
+    return (
+      <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
+        <DrawPage
+          onBackToApp={() => {
+            window.history.pushState({}, '', '/');
+            setViewMode('atlas');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
+  if (viewMode === 'servers') {
+    return (
+      <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
+        <ServersPage
+          onBackToApp={() => {
+            window.history.pushState({}, '', '/');
+            setViewMode('atlas');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <motion.div
       className={`workbench-app mode-${appMode}`}
@@ -129,6 +173,31 @@ export default function App() {
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
     >
       {/* Zone A: Left Control Rail */}
+      <button
+        type="button"
+        onClick={navigateToDraw}
+        style={{
+          position: 'fixed',
+          top: 14,
+          right: 16,
+          zIndex: 40,
+          background: '#191b1f',
+          color: '#f59e0b',
+          borderTop: '1px solid #2e323b',
+          borderLeft: '1px solid #2a2d35',
+          borderRight: '1px solid #0b0c0e',
+          borderBottom: '1px solid #090a0c',
+          borderRadius: 4,
+          padding: '6px 12px',
+          fontSize: 11,
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          fontWeight: 700,
+          cursor: 'pointer',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 6px 16px rgba(0,0,0,0.45)',
+        }}
+      >
+        ✎ Draw Studio
+      </button>
       <WorkbenchSidebar
         selectRef={selectRef}
         collapsed={sidebarCollapsed}
