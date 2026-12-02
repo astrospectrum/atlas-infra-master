@@ -146,6 +146,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
   const traceStep = useAtlasStore((s) => s.traceStep);
   const draftTextRev = useAtlasStore((s) => s.draftTextRev);
   const editorOpen = useAtlasStore((s) => s.editorOpen);
+  const editorWidth = useAtlasStore((s) => s.editorWidth);
   const draftEditRev = useAtlasStore((s) => s.draftEditRev);
   const selectedId = useAtlasStore((s) => s.selectedId);
   const runEdit = useAtlasStore((s) => s.runEdit);
@@ -261,7 +262,7 @@ export function Canvas({ sidebarCollapsed = false, onExpandSidebar }: CanvasProp
     }
     const t = window.setTimeout(() => fitView({ ...FIT, duration: MOVE_MS }), 120);
     return () => window.clearTimeout(t);
-  }, [editorShown, sidebarCollapsed, fitView]);
+  }, [editorShown, editorWidth, sidebarCollapsed, fitView]);
 
   useEffect(() => {
     if (!animating) return;

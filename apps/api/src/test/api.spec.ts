@@ -380,4 +380,45 @@ describe('Atlas Infra API (Auth, Companies, Architectures, Access Control)', () 
     await alice.agent.delete(`/api/drawings/${id}`).expect(204);
     await alice.agent.get(`/api/drawings/${id}`).expect(404);
   });
+  it('partial server, VM and cluster updates leave the other fields alone', async () => {
+    const owner = await signInAs('servers-owner', {
+      googleId: 'g-servers-owner',
+      email: 'servers.owner@example.com',
+      name: 'Servers Owner',
+      avatarUrl: null,
+    });
+
+    const created = await owner.agent
+      .post('/api/servers')
+      .send({
+        name: 'pve-01',
+        environment: 'Staging',
+        tags: ['proxmox'],
+        cpuCores: 32,
+        gpus: [{ model: 'L40S', count: 2 }],
+        vms: [{ name: 'db', vcpu: 8, ramGb: 32, storageGb: 500, os: 'Debian 12', status: 'stopped' }],
+        k8sClusters: [{ name: 'prod', version: '1.30', nodeRole: 'control-plane', status: 'degraded' }],
+      })
+      .expect(201);
+    const serverId = created.body.id as string;
+    const vmId = created.body.vms[0].id as string;
+    const clusterId = created.body.k8sClusters[0].id as string;
+
+    const vm = await owner.agent.patch(`/api/servers/${serverId}/vms/${vmId}`).send({ status: 'running' }).expect(200);
+    expect(vm.body).toMatchObject({ status: 'running', vcpu: 8, ramGb: 32, storageGb: 500, os: 'Debian 12' });
+
+    const cluster = await owner.agent
+      .patch(`/api/servers/${serverId}/k8s-clusters/${clusterId}`)
+      .send({ status: 'active' })
+      .expect(200);
+    expect(cluster.body).toMatchObject({ status: 'active', version: '1.30', nodeRole: 'control-plane' });
+
+    const server = await owner.agent.patch(`/api/servers/${serverId}`).send({ name: 'pve-01a' }).expect(200);
+    expect(server.body).toMatchObject({ name: 'pve-01a', environment: 'Staging', tags: ['proxmox'], cpuCores: 32 });
+    expect(server.body.gpus).toEqual([{ model: 'L40S', count: 2 }]);
+
+    // Create still fills in the defaults.
+    const vm2 = await owner.agent.post(`/api/servers/${serverId}/vms`).send({ name: 'tiny' }).expect(201);
+    expect(vm2.body).toMatchObject({ vcpu: 2, ramGb: 4, storageGb: 40, status: 'running' });
+  });
 });
