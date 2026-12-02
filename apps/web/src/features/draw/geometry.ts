@@ -43,7 +43,8 @@ export function isShapeElement(el: DrawElement): boolean {
     el.type === 'rectangle' ||
     el.type === 'cylinder' ||
     el.type === 'diamond' ||
-    el.type === 'ellipse'
+    el.type === 'ellipse' ||
+    el.type === 'icon'
   );
 }
 

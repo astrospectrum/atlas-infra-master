@@ -11,7 +11,53 @@ import {
   isShapeElement,
   normalizeBounds,
 } from './geometry';
+import { defaultIconColor, getIconImage } from './iconAssets';
 import type { DrawElement, MarqueeBox, Point, StrokeStyle, Viewport } from './types';
+
+export type DrawTheme = 'dark' | 'light';
+
+/** Canvas colours that follow the app's light/dark tokens. */
+export const SCENE_COLORS: Record<DrawTheme, { bg: string; grid: string; accent: string; handleFill: string; labelBg: string }> = {
+  light: { bg: '#fafafa', grid: 'rgba(115, 115, 115, 0.28)', accent: '#2563eb', handleFill: '#ffffff', labelBg: 'rgba(250, 250, 250, 0.94)' },
+  dark: { bg: '#0a0a0a', grid: 'rgba(163, 163, 163, 0.22)', accent: '#60a5fa', handleFill: '#171717', labelBg: 'rgba(10, 10, 10, 0.9)' },
+};
+
+const FONT_STACK = 'Geist, ui-sans-serif, system-ui, sans-serif';
+
+/*
+ * Neutral inks and fills follow the theme: a black line drawn in light mode stays visible in
+ * dark mode and a near-white card does not glare. Coloured picks are kept exactly as chosen.
+ */
+const DARK_INKS = new Set(['#171717', '#0f172a', '#000000', '#1e293b']);
+const LIGHT_INKS = new Set(['#e5e5e5', '#e2e8f0', '#f8fafc', '#ffffff']);
+const LIGHT_FILLS = new Set(['#f5f5f5', '#e2e8f0', '#ffffff', '#f8fafc']);
+const DARK_FILLS = new Set(['#262626', '#1e293b', '#171717', '#0f172a']);
+
+export function adaptToTheme(el: DrawElement, theme: DrawTheme): DrawElement {
+  const stroke = el.strokeColor.toLowerCase();
+  const fill = el.fillColor.toLowerCase();
+  let strokeColor = el.strokeColor;
+  let fillColor = el.fillColor;
+  if (theme === 'dark') {
+    if (DARK_INKS.has(stroke)) strokeColor = '#e5e5e5';
+    if (LIGHT_FILLS.has(fill)) fillColor = '#262626';
+  } else {
+    if (LIGHT_INKS.has(stroke)) strokeColor = '#171717';
+    if (DARK_FILLS.has(fill)) fillColor = '#f5f5f5';
+  }
+  return strokeColor === el.strokeColor && fillColor === el.fillColor ? el : { ...el, strokeColor, fillColor };
+}
+
+function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
 
 function getStrokeDash(style: StrokeStyle, width: number): number[] | undefined {
   if (style === 'dashed') return [width * 4, width * 3];
@@ -70,12 +116,12 @@ function drawElementText(
   el: DrawElement,
   centerX: number,
   centerY: number,
-  theme: 'dark' | 'light' = 'dark',
+  theme: DrawTheme = 'dark',
 ) {
   if (!el.text) return;
   const fontSize = el.fontSize ?? 15;
   ctx.save();
-  ctx.font = `500 ${fontSize}px Inter, ui-sans-serif, system-ui, sans-serif`;
+  ctx.font = `500 ${fontSize}px ${FONT_STACK}`;
   ctx.fillStyle = el.strokeColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -87,7 +133,7 @@ function drawElementText(
   if (el.type === 'arrow' || el.type === 'line') {
     const maxW = Math.max(...lines.map((l) => ctx.measureText(l).width), 20);
     const totalH = lines.length * lineHeight;
-    ctx.fillStyle = theme === 'light' ? 'rgba(248, 250, 252, 0.92)' : 'rgba(15, 23, 42, 0.88)';
+    ctx.fillStyle = SCENE_COLORS[theme].labelBg;
     ctx.fillRect(centerX - maxW / 2 - 6, centerY - totalH / 2 - 3, maxW + 12, totalH + 6);
     ctx.fillStyle = el.strokeColor;
   }
@@ -103,20 +149,59 @@ export function renderElement(
   rc: RoughCanvas,
   el: DrawElement,
   sketchMode: boolean,
+  theme: DrawTheme = 'light',
 ) {
+  el = adaptToTheme(el, theme);
   const opts = buildRoughOptions(el, sketchMode);
+
+  if (el.type === 'icon') {
+    const { x, y, width, height } = normalizeBounds(el);
+    const cx = x + width / 2;
+    if (sketchMode) {
+      rc.rectangle(x, y, width, height, opts);
+    } else {
+      ctx.save();
+      roundedRectPath(ctx, x, y, width, height, 12);
+      if (el.fillStyle !== 'none') {
+        ctx.fillStyle = el.fillColor;
+        ctx.fill();
+      }
+      const dash = getStrokeDash(el.strokeStyle, el.strokeWidth);
+      if (dash) ctx.setLineDash(dash);
+      ctx.strokeStyle = el.strokeColor;
+      ctx.lineWidth = el.strokeWidth;
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (el.nodeType) {
+      const color = el.iconColor ?? defaultIconColor(el.nodeType);
+      const size = Math.max(16, Math.min(44, Math.min(width, height) * 0.3));
+      const tile = size * 1.55;
+      const iconCy = el.text ? y + height * 0.4 : y + height / 2;
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = color;
+      roundedRectPath(ctx, cx - tile / 2, iconCy - tile / 2, tile, tile, tile * 0.24);
+      ctx.fill();
+      ctx.restore();
+      const img = getIconImage(el.nodeType, color);
+      if (img) ctx.drawImage(img, cx - size / 2, iconCy - size / 2, size, size);
+    }
+    drawElementText(ctx, { ...el, fontSize: el.fontSize ?? 13 }, cx, y + height * 0.8, theme);
+    return;
+  }
 
   if (el.type === 'rectangle') {
     const { x, y, width, height } = normalizeBounds(el);
     rc.rectangle(x, y, width, height, opts);
-    drawElementText(ctx, el, x + width / 2, y + height / 2);
+    drawElementText(ctx, el, x + width / 2, y + height / 2, theme);
     return;
   }
 
   if (el.type === 'ellipse') {
     const { x, y, width, height } = normalizeBounds(el);
     rc.ellipse(x + width / 2, y + height / 2, width, height, opts);
-    drawElementText(ctx, el, x + width / 2, y + height / 2);
+    drawElementText(ctx, el, x + width / 2, y + height / 2, theme);
     return;
   }
 
@@ -129,7 +214,7 @@ export function renderElement(
       [x, y + height / 2],
     ];
     rc.polygon(pts, opts);
-    drawElementText(ctx, el, x + width / 2, y + height / 2);
+    drawElementText(ctx, el, x + width / 2, y + height / 2, theme);
     return;
   }
 
@@ -150,7 +235,7 @@ export function renderElement(
       ...opts,
       fill: undefined,
     });
-    drawElementText(ctx, el, cx, y + height / 2 + ry * 0.25);
+    drawElementText(ctx, el, cx, y + height / 2 + ry * 0.25, theme);
     return;
   }
 
@@ -169,7 +254,7 @@ export function renderElement(
       if (el.type === 'arrow') {
         drawArrowhead(ctx, ctrl, end, el.strokeColor, el.strokeWidth);
       }
-      drawElementText(ctx, el, (start.x + 2 * ctrl.x + end.x) / 4, (start.y + 2 * ctrl.y + end.y) / 4);
+      drawElementText(ctx, el, (start.x + 2 * ctrl.x + end.x) / 4, (start.y + 2 * ctrl.y + end.y) / 4, theme);
       return;
     }
 
@@ -187,7 +272,7 @@ export function renderElement(
             y: (pts[midIdx - 1].y + pts[midIdx].y) / 2,
           }
         : pts[midIdx];
-    drawElementText(ctx, el, labelPt.x, labelPt.y);
+    drawElementText(ctx, el, labelPt.x, labelPt.y, theme);
     return;
   }
 
@@ -215,7 +300,7 @@ export function renderElement(
 
   if (el.type === 'text') {
     const { x, y, width, height } = normalizeBounds(el);
-    drawElementText(ctx, el, x + width / 2, y + height / 2);
+    drawElementText(ctx, el, x + width / 2, y + height / 2, theme);
   }
 }
 
@@ -224,6 +309,7 @@ export function renderDotGrid(
   width: number,
   height: number,
   viewport: Viewport,
+  color = SCENE_COLORS.light.grid,
 ) {
   const step = GRID_SIZE * viewport.zoom;
   if (step < 8) return;
@@ -232,7 +318,7 @@ export function renderDotGrid(
   const offsetY = ((viewport.y % step) + step) % step;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.fillStyle = color;
   for (let x = offsetX; x < width; x += step) {
     for (let y = offsetY; y < height; y += step) {
       ctx.fillRect(x - 1, y - 1, 2, 2);
@@ -249,7 +335,7 @@ export function renderCanvasScene(
   options: {
     gridEnabled: boolean;
     sketchMode: boolean;
-    theme: 'dark' | 'light';
+    theme: DrawTheme;
     marquee: MarqueeBox | null;
     hoveredAnchor: Point | null;
     showAnchors: boolean;
@@ -265,11 +351,12 @@ export function renderCanvasScene(
 
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = options.theme === 'light' ? '#f8fafc' : '#0b1120';
+  const colors = SCENE_COLORS[options.theme];
+  ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, cssW, cssH);
 
   if (options.gridEnabled) {
-    renderDotGrid(ctx, cssW, cssH, viewport);
+    renderDotGrid(ctx, cssW, cssH, viewport, colors.grid);
   }
 
   ctx.translate(viewport.x, viewport.y);
@@ -279,7 +366,7 @@ export function renderCanvasScene(
 
   for (const el of elements) {
     if (el.id === options.editingId && el.type === 'text') continue;
-    renderElement(ctx, rc, el, options.sketchMode);
+    renderElement(ctx, rc, el, options.sketchMode, options.theme);
   }
 
   // Show anchor points when drawing connectors
@@ -291,14 +378,16 @@ export function renderCanvasScene(
       Object.values(anchors).forEach((pt) => {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 4 / viewport.zoom, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.fillStyle = colors.accent;
+        ctx.globalAlpha = 0.5;
         ctx.fill();
+        ctx.globalAlpha = 1;
       });
     }
     if (options.hoveredAnchor) {
       ctx.beginPath();
       ctx.arc(options.hoveredAnchor.x, options.hoveredAnchor.y, 7 / viewport.zoom, 0, Math.PI * 2);
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = colors.accent;
       ctx.lineWidth = 2 / viewport.zoom;
       ctx.stroke();
     }
@@ -313,7 +402,7 @@ export function renderCanvasScene(
       if (!el) continue;
       const b = getElementBounds(el);
       const pad = 6 / viewport.zoom;
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = colors.accent;
       ctx.lineWidth = 1.5 / viewport.zoom;
       ctx.setLineDash([4 / viewport.zoom, 4 / viewport.zoom]);
       ctx.strokeRect(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2);
@@ -323,8 +412,8 @@ export function renderCanvasScene(
         const handles = getResizeHandles(b);
         const hs = 7 / viewport.zoom;
         Object.values(handles).forEach((h) => {
-          ctx.fillStyle = '#0f172a';
-          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = colors.handleFill;
+          ctx.strokeStyle = colors.accent;
           ctx.lineWidth = 1.5 / viewport.zoom;
           ctx.fillRect(h.x - hs / 2, h.y - hs / 2, hs, hs);
           ctx.strokeRect(h.x - hs / 2, h.y - hs / 2, hs, hs);
@@ -341,10 +430,12 @@ export function renderCanvasScene(
     const mw = Math.abs(options.marquee.endX - options.marquee.startX);
     const mh = Math.abs(options.marquee.endY - options.marquee.startY);
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-    ctx.strokeStyle = '#38bdf8';
+    ctx.fillStyle = colors.accent;
+    ctx.globalAlpha = 0.12;
+    ctx.strokeStyle = colors.accent;
     ctx.lineWidth = 1 / viewport.zoom;
     ctx.fillRect(mx, my, mw, mh);
+    ctx.globalAlpha = 1;
     ctx.strokeRect(mx, my, mw, mh);
     ctx.restore();
   }

@@ -1,6 +1,7 @@
 import type {
   Architecture,
   CompanyRole,
+  DrawingElementInput,
   GpuSpec,
   MetadataEntry,
   UserRole,
@@ -107,6 +108,15 @@ export interface K8sClustersTable {
   updated_at: TimestampColumn;
 }
 
+export interface DrawingsTable {
+  id: Generated<string>;
+  user_id: string;
+  title: string;
+  elements: JSONColumnType<DrawingElementInput[], string, string>;
+  created_at: ColumnType<Date, Date | string | undefined, never>;
+  updated_at: TimestampColumn;
+}
+
 export interface Database {
   users: UsersTable;
   companies: CompaniesTable;
@@ -115,6 +125,7 @@ export interface Database {
   servers: ServersTable;
   virtual_machines: VirtualMachinesTable;
   k8s_clusters: K8sClustersTable;
+  drawings: DrawingsTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
@@ -143,3 +154,5 @@ export type VirtualMachineUpdate = Updateable<VirtualMachinesTable>;
 export type K8sClusterRow = Selectable<K8sClustersTable>;
 export type NewK8sClusterRow = Insertable<K8sClustersTable>;
 export type K8sClusterUpdate = Updateable<K8sClustersTable>;
+
+export type DrawingRow = Selectable<DrawingsTable>;

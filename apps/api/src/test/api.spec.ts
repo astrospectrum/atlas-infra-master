@@ -322,4 +322,62 @@ describe('Atlas Infra API (Auth, Companies, Architectures, Access Control)', () 
       .expect(403);
     await owner.agent.delete(`/api/architectures/${refRes.body.id}`).expect(403);
   });
+
+  it('keeps drawings private to their owner and validates their payload', async () => {
+    const alice = await signInAs('draw-alice', {
+      googleId: 'g-draw-alice',
+      email: 'draw.alice@example.com',
+      name: 'Draw Alice',
+      avatarUrl: null,
+    });
+    const bob = await signInAs('draw-bob', {
+      googleId: 'g-draw-bob',
+      email: 'draw.bob@example.com',
+      name: 'Draw Bob',
+      avatarUrl: null,
+    });
+
+    await request(app.getHttpServer()).get('/api/drawings').expect(401);
+
+    const created = await alice.agent
+      .post('/api/drawings')
+      .send({
+        title: '  Network sketch  ',
+        elements: [
+          { id: 'a', type: 'rectangle', x: 0, y: 0, width: 120, height: 60 },
+          { id: 'b', type: 'icon', nodeType: 'database', x: 200, y: 0, width: 120, height: 96 },
+        ],
+      })
+      .expect(201);
+    expect(created.body.title).toBe('Network sketch');
+    expect(created.body.elementCount).toBe(2);
+    expect(created.body.elements[1].nodeType).toBe('database');
+    const id = created.body.id as string;
+
+    const list = await alice.agent.get('/api/drawings').expect(200);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]).toMatchObject({ id, title: 'Network sketch', elementCount: 2 });
+    expect(list.body[0].elements).toBeUndefined();
+
+    // Another user neither sees nor touches it, and cannot tell it exists.
+    expect((await bob.agent.get('/api/drawings').expect(200)).body).toEqual([]);
+    await bob.agent.get(`/api/drawings/${id}`).expect(404);
+    await bob.agent.patch(`/api/drawings/${id}`).send({ title: 'Mine now' }).expect(404);
+    await bob.agent.delete(`/api/drawings/${id}`).expect(404);
+
+    const renamed = await alice.agent
+      .patch(`/api/drawings/${id}`)
+      .send({ title: 'Network v2', elements: [{ id: 'a', type: 'rectangle' }] })
+      .expect(200);
+    expect(renamed.body).toMatchObject({ title: 'Network v2', elementCount: 1 });
+
+    // Invalid payloads are refused.
+    await alice.agent.patch(`/api/drawings/${id}`).send({}).expect(400);
+    await alice.agent.post('/api/drawings').send({ title: '', elements: [] }).expect(400);
+    await alice.agent.post('/api/drawings').send({ elements: [{ type: 'rectangle' }] }).expect(400);
+    await alice.agent.get('/api/drawings/not-a-uuid').expect(400);
+
+    await alice.agent.delete(`/api/drawings/${id}`).expect(204);
+    await alice.agent.get(`/api/drawings/${id}`).expect(404);
+  });
 });

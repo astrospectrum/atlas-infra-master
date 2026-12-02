@@ -89,7 +89,6 @@ export default function App() {
 
   // ⌘/Ctrl+K opens the architecture switcher, `[` collapses the Studio sidebar, Esc clears selection/trace.
   useEffect(() => {
-    if (view === 'draw') return;
     const onKey = (e: KeyboardEvent) => {
       const isInput =
         e.target instanceof HTMLElement &&
@@ -170,12 +169,13 @@ export default function App() {
 
   if (view === 'draw') {
     return (
-      <>
+      <div className="draw-shell">
+        {header}
         <Suspense fallback={<div className="page-loading" />}>
-          <DrawPage onBackToApp={() => navigate('studio')} />
+          <DrawPage />
         </Suspense>
         {overlays}
-      </>
+      </div>
     );
   }
 

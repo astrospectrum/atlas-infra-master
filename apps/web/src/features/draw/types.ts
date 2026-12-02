@@ -1,3 +1,5 @@
+import type { NodeType } from '@atlas/shared';
+
 export type ToolType =
   | 'select'
   | 'rectangle'
@@ -9,7 +11,8 @@ export type ToolType =
   | 'freedraw'
   | 'text';
 
-export type ElementType = Exclude<ToolType, 'select'>;
+/** `icon` is placed from the component library, not drawn with a tool. */
+export type ElementType = Exclude<ToolType, 'select'> | 'icon';
 
 export type FillStyle = 'hachure' | 'solid' | 'none';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
@@ -47,7 +50,22 @@ export interface DrawElement {
   routing?: ArrowRouting;
   startBinding?: AnchorBinding | null;
   endBinding?: AnchorBinding | null;
+  // For icon: which infrastructure component it shows, and the icon's colour
+  nodeType?: NodeType;
+  iconColor?: string;
 }
+
+/** One diagram in the Draw library. `cloudId` links it to a drawing saved to the account. */
+export interface DrawDoc {
+  id: string;
+  title: string;
+  elements: DrawElement[];
+  updatedAt: number;
+  cloudId?: string | null;
+}
+
+export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
+export type DistributeAxis = 'horizontal' | 'vertical';
 
 export interface Viewport {
   x: number;

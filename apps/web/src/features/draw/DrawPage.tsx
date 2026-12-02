@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { NodeType } from '@atlas/shared';
+import { useAtlasStore } from '../../store/useAtlasStore';
+import { DiagramsPanel } from './components/DiagramsPanel';
+import { LibraryPanel } from './components/LibraryPanel';
 import { StylePanel } from './components/StylePanel';
 import { TopBar } from './components/TopBar';
 import { TopToolbar } from './components/TopToolbar';
@@ -13,13 +17,13 @@ import {
   snapValue,
   worldToScreen,
 } from './geometry';
-import { renderCanvasScene } from './renderer';
+import { onIconsLoaded } from './iconAssets';
+import { LIBRARY_MIME, makeIconElement } from './library';
+import { renderCanvasScene, SCENE_COLORS } from './renderer';
+import { useCloudSync } from './useCloudSync';
 import type { DrawElement, MarqueeBox, Point, ResizeHandle } from './types';
 import { useDrawStore } from './useDrawStore';
 
-interface DrawPageProps {
-  onBackToApp: () => void;
-}
 
 type InteractionMode =
   | { type: 'idle' }
@@ -36,7 +40,7 @@ type InteractionMode =
     }
   | { type: 'marquee'; box: MarqueeBox };
 
-export default function DrawPage({ onBackToApp }: DrawPageProps) {
+export default function DrawPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef<InteractionMode>({ type: 'idle' });
   const spacePressedRef = useRef(false);
@@ -48,7 +52,8 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
   const gridEnabled = useDrawStore((s) => s.gridEnabled);
   const snapToGrid = useDrawStore((s) => s.snapToGrid);
   const sketchMode = useDrawStore((s) => s.sketchMode);
-  const theme = useDrawStore((s) => s.theme);
+  const theme = useAtlasStore((s) => s.theme);
+  const applyThemeDefaults = useDrawStore((s) => s.applyThemeDefaults);
   const styleDefaults = useDrawStore((s) => s.styleDefaults);
 
   const setActiveTool = useDrawStore((s) => s.setActiveTool);
@@ -60,6 +65,24 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
   const deleteSelected = useDrawStore((s) => s.deleteSelected);
   const undo = useDrawStore((s) => s.undo);
   const redo = useDrawStore((s) => s.redo);
+  const copySelected = useDrawStore((s) => s.copySelected);
+  const cutSelected = useDrawStore((s) => s.cutSelected);
+  const paste = useDrawStore((s) => s.paste);
+  const duplicateSelected = useDrawStore((s) => s.duplicateSelected);
+  const selectAll = useDrawStore((s) => s.selectAll);
+  const nudgeSelected = useDrawStore((s) => s.nudgeSelected);
+
+  const sync = useCloudSync();
+  const [panel, setPanel] = useState<'none' | 'library' | 'diagrams'>('none');
+  const [iconTick, setIconTick] = useState(0);
+
+  // New shapes take colours that read well on the current app theme.
+  useEffect(() => {
+    applyThemeDefaults(theme);
+  }, [theme, applyThemeDefaults]);
+
+  // Component icons load as images; redraw once each one is ready.
+  useEffect(() => onIconsLoaded(() => setIconTick((t) => t + 1)), []);
 
   const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
   const [hoveredAnchor, setHoveredAnchor] = useState<Point | null>(null);
@@ -112,7 +135,25 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
     hoveredAnchor,
     activeTool,
     editing,
+    iconTick,
   ]);
+
+  /** Adds a component card at a screen point, or in the middle of the window. */
+  const addComponent = useCallback(
+    (type: NodeType, screen?: { x: number; y: number }) => {
+      const at = screen ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const world = screenToWorld(at.x, at.y, viewport);
+      const el = makeIconElement(
+        type,
+        { x: snapValue(world.x, snapToGrid), y: snapValue(world.y, snapToGrid) },
+        styleDefaults,
+      );
+      addElement(el, true);
+      setSelectedIds([el.id]);
+      setActiveTool('select');
+    },
+    [viewport, snapToGrid, styleDefaults, addElement, setSelectedIds, setActiveTool],
+  );
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -126,15 +167,31 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        redo();
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (mod) {
+        if (key === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+        } else if (key === 'y') {
+          e.preventDefault();
+          redo();
+        } else if (key === 'c') {
+          copySelected();
+        } else if (key === 'x') {
+          e.preventDefault();
+          cutSelected();
+        } else if (key === 'v') {
+          e.preventDefault();
+          paste();
+        } else if (key === 'd') {
+          e.preventDefault();
+          duplicateSelected();
+        } else if (key === 'a') {
+          e.preventDefault();
+          selectAll();
+        }
         return;
       }
 
@@ -143,7 +200,23 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
         return;
       }
 
-      const key = e.key.toLowerCase();
+      if (e.key.startsWith('Arrow')) {
+        const step = e.shiftKey ? 10 : 1;
+        const d = { ArrowUp: [0, -step], ArrowDown: [0, step], ArrowLeft: [-step, 0], ArrowRight: [step, 0] }[e.key];
+        if (d) {
+          e.preventDefault();
+          nudgeSelected(d[0], d[1]);
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setSelectedIds([]);
+        setPanel('none');
+        return;
+      }
+
+      if (e.altKey) return;
       if (key === 'v') setActiveTool('select');
       else if (key === 'r') setActiveTool('rectangle');
       else if (key === 'd') setActiveTool('cylinder');
@@ -153,6 +226,7 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
       else if (key === 'l') setActiveTool('line');
       else if (key === 'p') setActiveTool('freedraw');
       else if (key === 't') setActiveTool('text');
+      else if (key === 'i') setPanel((p) => (p === 'library' ? 'none' : 'library'));
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -167,7 +241,20 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [editing, undo, redo, deleteSelected, setActiveTool]);
+  }, [
+    editing,
+    undo,
+    redo,
+    deleteSelected,
+    setActiveTool,
+    copySelected,
+    cutSelected,
+    paste,
+    duplicateSelected,
+    selectAll,
+    nudgeSelected,
+    setSelectedIds,
+  ]);
 
   const commitTextEdit = () => {
     if (!editing) return;
@@ -525,19 +612,34 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        overflow: 'hidden',
-        background: theme === 'light' ? '#f8fafc' : '#0b1120',
-        userSelect: 'none',
+      className="dw-root"
+      style={{ background: SCENE_COLORS[theme].bg }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(LIBRARY_MIME)) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={(e) => {
+        const type = e.dataTransfer.getData(LIBRARY_MIME) as NodeType;
+        if (!type) return;
+        e.preventDefault();
+        addComponent(type, { x: e.clientX, y: e.clientY });
       }}
     >
-      <TopBar onBackToApp={onBackToApp} />
-      <TopToolbar />
-      <StylePanel />
+      <TopBar
+        theme={theme}
+        sync={sync}
+        diagramsOpen={panel === 'diagrams'}
+        onToggleDiagrams={() => setPanel((p) => (p === 'diagrams' ? 'none' : 'diagrams'))}
+      />
+      <TopToolbar
+        libraryOpen={panel === 'library'}
+        onToggleLibrary={() => setPanel((p) => (p === 'library' ? 'none' : 'library'))}
+      />
+      {panel === 'library' && <LibraryPanel onClose={() => setPanel('none')} onAdd={(t) => addComponent(t)} />}
+      {panel === 'diagrams' && <DiagramsPanel onClose={() => setPanel('none')} sync={sync} />}
+      <StylePanel theme={theme} />
       <ZoomControls />
 
       <canvas
@@ -575,23 +677,8 @@ export default function DrawPage({ onBackToApp }: DrawPageProps) {
               setEditing(null);
             }
           }}
-          style={{
-            position: 'fixed',
-            left: editing.screenX - 90,
-            top: editing.screenY - 20,
-            width: 180,
-            minHeight: 40,
-            zIndex: 40,
-            background: 'rgba(15, 23, 42, 0.95)',
-            color: '#f8fafc',
-            border: '1px solid #38bdf8',
-            borderRadius: 6,
-            padding: '6px 8px',
-            fontSize: 14,
-            textAlign: 'center',
-            outline: 'none',
-            resize: 'both',
-          }}
+          className="dw-text-edit"
+          style={{ left: editing.screenX - 90, top: editing.screenY - 20 }}
         />
       )}
     </div>
