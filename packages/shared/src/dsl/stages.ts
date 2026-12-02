@@ -77,22 +77,14 @@ export function architectureAt(arch: Architecture, index: number): Architecture 
   return { ...arch, groups, nodes, edges, traces, stages: undefined };
 }
 
-export function resolveStage(arch: Architecture, requested: number): StageView {
-  const stages = arch.stages ?? [];
-  if (stages.length === 0) return { arch, stages, index: 0, diff: emptyDiff() };
-
-  const index = Math.max(0, Math.min(requested, stages.length - 1));
-  const cur = architectureAt(arch, index);
-  const view: StageView = { arch: cur, stages, index, stage: stages[index], diff: emptyDiff() };
-  if (index === 0) return view;
-
-  const prev = architectureAt(arch, index - 1);
+/** What changed between two plain architectures: nodes added, removed and changed, plus new group ids. */
+export function diffArchitectures(prev: Architecture, cur: Architecture): StageDiff {
+  const diff = emptyDiff();
   const prevNodes = new Map(prev.nodes.map((n) => [n.id, n]));
   const curNodes = new Map(cur.nodes.map((n) => [n.id, n]));
   const prevGroupIds = new Set(prev.groups.map((g) => g.id));
   const groupLabel = (a: Architecture, id?: string) =>
     id === undefined ? '(none)' : (a.groups.find((g) => g.id === id)?.label ?? id);
-  const diff = view.diff;
 
   for (const g of cur.groups) if (!prevGroupIds.has(g.id)) diff.newIds.add(g.id);
   for (const n of cur.nodes) {
@@ -113,5 +105,25 @@ export function resolveStage(arch: Architecture, requested: number): StageView {
     }
   }
   for (const n of prev.nodes) if (!curNodes.has(n.id)) diff.removedNodes.push(n);
+  return diff;
+}
+
+/** Compare any two stages of an architecture (indexes are clamped; `from` may be after `to`). */
+export function diffStages(arch: Architecture, from: number, to: number): StageDiff {
+  const count = arch.stages?.length ?? 0;
+  if (count === 0) return emptyDiff();
+  const clamp = (i: number) => Math.max(0, Math.min(i, count - 1));
+  return diffArchitectures(architectureAt(arch, clamp(from)), architectureAt(arch, clamp(to)));
+}
+
+export function resolveStage(arch: Architecture, requested: number): StageView {
+  const stages = arch.stages ?? [];
+  if (stages.length === 0) return { arch, stages, index: 0, diff: emptyDiff() };
+
+  const index = Math.max(0, Math.min(requested, stages.length - 1));
+  const cur = architectureAt(arch, index);
+  const view: StageView = { arch: cur, stages, index, stage: stages[index], diff: emptyDiff() };
+  if (index === 0) return view;
+  view.diff = diffArchitectures(architectureAt(arch, index - 1), cur);
   return view;
 }

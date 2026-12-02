@@ -35,6 +35,15 @@ interface HistoryEntry {
 
 export type EditFn = (text: string, ctx: EditContext) => EditResult;
 
+/** One-shot requests the canvas carries out, since it owns the React Flow instance. */
+export type CanvasRequest =
+  | { kind: 'focus-node'; id: string; nonce: number }
+  | { kind: 'fit-selection'; nonce: number }
+  | { kind: 'fit-all'; nonce: number }
+  | { kind: 'export'; format: 'png' | 'svg'; nonce: number };
+
+type CanvasRequestInput = CanvasRequest extends infer R ? (R extends CanvasRequest ? Omit<R, 'nonce'> : never) : never;
+
 export interface AtlasState {
   architectureId: string;
   activeLayers: Set<LayerId>;
@@ -92,6 +101,12 @@ export interface AtlasState {
   runEdit: (fn: EditFn, coalesceKey?: string) => boolean;
   undo: () => void;
   redo: () => void;
+
+  canvasRequest: CanvasRequest | null;
+  requestCanvas: (request: CanvasRequestInput) => void;
+  /** Stage comparison drawer in the Studio. */
+  compareOpen: boolean;
+  setCompareOpen: (open: boolean) => void;
 
   /** Auth, companies, and cloud architectures. */
   authLoaded: boolean;
@@ -196,6 +211,12 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
   undoStack: [],
   redoStack: [],
   notice: null,
+
+  canvasRequest: null,
+  requestCanvas: (request) =>
+    set({ canvasRequest: { ...request, nonce: (get().canvasRequest?.nonce ?? 0) + 1 } as CanvasRequest }),
+  compareOpen: false,
+  setCompareOpen: (open) => set({ compareOpen: open }),
 
   authLoaded: false,
   apiAvailable: true,

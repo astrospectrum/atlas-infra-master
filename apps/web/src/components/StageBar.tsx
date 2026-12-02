@@ -15,6 +15,7 @@ export function StageBar() {
   const view = useStagedView();
   const setStage = useAtlasStore((s) => s.setStage);
   const traceId = useAtlasStore((s) => s.traceId);
+  const setCompareOpen = useAtlasStore((s) => s.setCompareOpen);
   const stages = view?.stages ?? [];
   const index = view?.index ?? 0;
   const count = stages.length;
@@ -46,8 +47,18 @@ export function StageBar() {
     <section className="rail-section" role="region" aria-label="Evolution Stages">
       <div className="rail-section-head">
         <span className="rail-section-title">Evolution Stages</span>
-        <span className="rail-section-meta tabular">
-          {stageNum}/{totalNum}
+        <span className="rail-section-actions">
+          <span className="rail-section-meta tabular">
+            {stageNum}/{totalNum}
+          </span>
+          <button
+            type="button"
+            className="rail-text-btn"
+            onClick={() => setCompareOpen(true)}
+            title="Compare two stages"
+          >
+            Compare
+          </button>
         </span>
       </div>
 
