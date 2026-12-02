@@ -1,7 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
-import { toYaml } from '@atlas/shared';
+import { getArchitecture, resolveStage, toYaml } from '@atlas/shared';
 import {
   isDraftBackedState,
   selectActiveCloud,
@@ -15,7 +14,8 @@ import { CompanyDrawer } from './components/CompanyDrawer';
 import { DetailCard } from './components/DetailCard';
 import { SaveArchitectureModal } from './components/SaveArchitectureModal';
 import { WorkbenchSidebar } from './components/WorkbenchSidebar';
-import { AtlasExperience } from './atlas/AtlasExperience';
+import { AppHeader, VIEW_PATHS, viewFromPath, type AppView } from './shell/AppHeader';
+import { GuidePage } from './guide/GuidePage';
 
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
@@ -33,53 +33,75 @@ export default function App() {
   const selectedId = useAtlasStore((s) => s.selectedId);
   const select = useAtlasStore((s) => s.select);
   const setArchitecture = useAtlasStore((s) => s.setArchitecture);
+  const setStage = useAtlasStore((s) => s.setStage);
+  const startTrace = useAtlasStore((s) => s.startTrace);
   const setNotice = useAtlasStore((s) => s.setNotice);
   const stopTrace = useAtlasStore((s) => s.stopTrace);
   const cloudArchitectures = useAtlasStore((s) => s.cloudArchitectures);
 
   const arch = useArchitecture();
 
-  const [viewMode, setViewMode] = useState<'atlas' | 'blueprint' | 'draw' | 'servers'>(() => {
-    if (window.location.pathname.startsWith('/draw')) return 'draw';
-    if (window.location.pathname.startsWith('/servers')) return 'servers';
-    return window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas';
-  });
+  const [view, setView] = useState<AppView>(() => viewFromPath(window.location.pathname));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  useEffect(() => {
-    const onPopState = () => {
-      if (window.location.pathname.startsWith('/draw')) setViewMode('draw');
-      else if (window.location.pathname.startsWith('/servers')) setViewMode('servers');
-      else setViewMode(window.location.pathname.startsWith('/dashboard') ? 'blueprint' : 'atlas');
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
   const [companyDrawerOpen, setCompanyDrawerOpen] = useState(false);
   const [saveModal, setSaveModal] = useState<{ open: boolean; mode: 'create' | 'settings' }>({
     open: false,
     mode: 'create',
   });
 
+  useEffect(() => {
+    const onPopState = () => setView(viewFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((next: AppView) => {
+    if (window.location.pathname !== VIEW_PATHS[next]) {
+      window.history.pushState(null, '', VIEW_PATHS[next]);
+    }
+    setView(next);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const focusSwitcher = useCallback(() => {
+    if (view !== 'studio') navigate('studio');
+    setSidebarCollapsed(false);
+    window.setTimeout(() => selectRef.current?.focus(), 30);
+  }, [view, navigate]);
+
+  const openStudio = useCallback(
+    (id: string, options?: { stage?: number; trace?: boolean }) => {
+      setArchitecture(id);
+      if (options?.stage) setStage(options.stage);
+      if (options?.trace) {
+        const ref = getArchitecture(id);
+        const traceId = ref ? resolveStage(ref, options.stage ?? 0).arch.traces?.[0]?.id : undefined;
+        if (traceId) startTrace(traceId);
+      }
+      navigate('studio');
+    },
+    [setArchitecture, setStage, startTrace, navigate],
+  );
+
   const activeCloud = selectActiveCloud({ architectureId, cloudArchitectures });
   const isDraftBacked = isDraftBackedState({ architectureId, cloudArchitectures });
   const isBuild = appMode === 'build';
   const showYamlDrawer = isBuild && editorOpen && !sidebarCollapsed;
 
-  // Global Keyboard Navigation: Cmd/Ctrl+K to switch architectures, `[` to collapse sidebar, Esc to close/stop trace
+  // ⌘/Ctrl+K opens the architecture switcher, `[` collapses the Studio sidebar, Esc clears selection/trace.
   useEffect(() => {
+    if (view === 'draw') return;
     const onKey = (e: KeyboardEvent) => {
       const isInput =
         e.target instanceof HTMLElement &&
-        (e.target.isContentEditable ||
-          ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
+        (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (sidebarCollapsed) setSidebarCollapsed(false);
-        window.setTimeout(() => selectRef.current?.focus(), 20);
+        focusSwitcher();
         return;
       }
+      if (view !== 'studio') return;
 
       if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey && !isInput) {
         e.preventDefault();
@@ -94,7 +116,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, select, stopTrace, companyDrawerOpen, saveModal.open, sidebarCollapsed]);
+  }, [view, focusSwitcher, selectedId, select, stopTrace, companyDrawerOpen, saveModal.open]);
 
   const onShare = async () => {
     const url =
@@ -113,124 +135,99 @@ export default function App() {
     }
   };
 
-  const navigateToDraw = () => {
-    window.history.pushState({}, '', '/draw');
-    setViewMode('draw');
-  };
-
-  const navigateToServers = () => {
-    window.history.pushState({}, '', '/servers');
-    setViewMode('servers');
-  };
-
-  if (viewMode === 'atlas') {
-    return (
-      <AtlasExperience
-        onEnterDraw={navigateToDraw}
-        onEnterServers={navigateToServers}
-        onEnterBlueprint={(blueprintArchId) => {
-          if (blueprintArchId) setArchitecture(blueprintArchId);
-          if (!window.location.pathname.startsWith('/dashboard')) {
-            window.history.pushState(null, '', '/dashboard');
-          }
-          setViewMode('blueprint');
-        }}
-      />
-    );
-  }
-
-  if (viewMode === 'draw') {
-    return (
-      <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
-        <DrawPage
-          onBackToApp={() => {
-            window.history.pushState({}, '', '/');
-            setViewMode('atlas');
-          }}
-        />
-      </Suspense>
-    );
-  }
-
-  if (viewMode === 'servers') {
-    return (
-      <Suspense fallback={<div style={{ width: '100vw', height: '100vh', background: '#0b1120' }} />}>
-        <ServersPage
-          onBackToApp={() => {
-            window.history.pushState({}, '', '/');
-            setViewMode('atlas');
-          }}
-        />
-      </Suspense>
-    );
-  }
-
-  return (
-    <motion.div
-      className={`workbench-app mode-${appMode}`}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-    >
-      {/* Zone A: Left Control Rail */}
-      <button
-        type="button"
-        onClick={navigateToDraw}
-        style={{
-          position: 'fixed',
-          top: 14,
-          right: 16,
-          zIndex: 40,
-          background: '#191b1f',
-          color: '#f59e0b',
-          borderTop: '1px solid #2e323b',
-          borderLeft: '1px solid #2a2d35',
-          borderRight: '1px solid #0b0c0e',
-          borderBottom: '1px solid #090a0c',
-          borderRadius: 4,
-          padding: '6px 12px',
-          fontSize: 11,
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-          fontWeight: 700,
-          cursor: 'pointer',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 6px 16px rgba(0,0,0,0.45)',
-        }}
-      >
-        ✎ Draw Studio
-      </button>
-      <WorkbenchSidebar
-        selectRef={selectRef}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-        onOpenCompanies={() => setCompanyDrawerOpen(true)}
-        onOpenSaveModal={(mode) => setSaveModal({ open: true, mode })}
-        onShare={() => void onShare()}
-      />
-
-      {/* Toggleable Live YAML Drawer docked cleanly beside the left rail in Build mode */}
-      {showYamlDrawer && (
-        <Suspense fallback={<aside className="editor-panel muted">Loading YAML editor…</aside>}>
-          <EditorPanel />
-        </Suspense>
-      )}
-
-      {/* Zone B: Pure Edge-to-Edge Canvas + Contextual Right Sheet */}
-      <main className="workbench-stage">
-        <ReactFlowProvider>
-          <Canvas
-            sidebarCollapsed={sidebarCollapsed}
-            onExpandSidebar={() => setSidebarCollapsed(false)}
-          />
-        </ReactFlowProvider>
-        <DetailCard />
-      </main>
-
+  const overlays = (
+    <>
       <CompanyDrawer open={companyDrawerOpen} onClose={() => setCompanyDrawerOpen(false)} />
       <SaveArchitectureModal
         open={saveModal.open}
         mode={saveModal.mode}
         onClose={() => setSaveModal((s) => ({ ...s, open: false }))}
       />
-    </motion.div>
+    </>
+  );
+
+  const header = (
+    <AppHeader
+      current={view}
+      onNavigate={navigate}
+      onOpenCompanies={() => setCompanyDrawerOpen(true)}
+      onOpenSaveModal={() => setSaveModal({ open: true, mode: 'create' })}
+      onSearch={focusSwitcher}
+      context={
+        view === 'studio' && arch ? (
+          <span className="app-crumb" title={arch.name}>
+            {arch.name}
+          </span>
+        ) : undefined
+      }
+    />
+  );
+
+  if (view === 'draw') {
+    return (
+      <Suspense fallback={<div className="page-loading" />}>
+        <DrawPage onBackToApp={() => navigate('studio')} />
+      </Suspense>
+    );
+  }
+
+  if (view === 'guide') {
+    return (
+      <div className="app-page">
+        {header}
+        <main className="app-main">
+          <GuidePage onOpenStudio={openStudio} />
+        </main>
+        {overlays}
+      </div>
+    );
+  }
+
+  if (view === 'servers') {
+    return (
+      <div className="app-page">
+        {header}
+        <main className="app-main">
+          <Suspense fallback={<div className="page-loading" />}>
+            <ServersPage />
+          </Suspense>
+        </main>
+        {overlays}
+      </div>
+    );
+  }
+
+  return (
+    <div className="studio-shell">
+      {header}
+      <div className={`workbench-app mode-${appMode}`}>
+        <WorkbenchSidebar
+          selectRef={selectRef}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          onOpenCompanies={() => setCompanyDrawerOpen(true)}
+          onOpenSaveModal={(mode) => setSaveModal({ open: true, mode })}
+          onShare={() => void onShare()}
+        />
+
+        {/* YAML drawer docked beside the sidebar in Build mode */}
+        {showYamlDrawer && (
+          <Suspense fallback={<aside className="editor-panel muted">Loading YAML editor…</aside>}>
+            <EditorPanel />
+          </Suspense>
+        )}
+
+        <main className="workbench-stage">
+          <ReactFlowProvider>
+            <Canvas
+              sidebarCollapsed={sidebarCollapsed}
+              onExpandSidebar={() => setSidebarCollapsed(false)}
+            />
+          </ReactFlowProvider>
+          <DetailCard />
+        </main>
+      </div>
+      {overlays}
+    </div>
   );
 }

@@ -3,41 +3,32 @@ import { motion } from 'framer-motion';
 import type { CreateServerInput, ServerDto } from '@atlas/shared';
 import { AddServerModal } from './AddServerModal';
 import { serversApi } from './api';
+import { useAtlasStore } from '../../store/useAtlasStore';
+import { LogIn, Plus, Server } from 'lucide-react';
+import { api } from '../../api/client';
 
-interface ServersPageProps {
-  onBackToApp: () => void;
-}
-
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+const MONO = 'var(--font-mono)';
 
 const chassisBevel: React.CSSProperties = {
-  background: '#191b1f',
-  borderTop: '1px solid #2e323b',
-  borderLeft: '1px solid #2a2d35',
-  borderRight: '1px solid #0b0c0e',
-  borderBottom: '1px solid #090a0c',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 20px rgba(0,0,0,0.45)',
+  background: 'var(--bg-card)',
+  border: '1px solid var(--border)',
+  boxShadow: 'var(--shadow-xs)',
 };
 
 const recessedBay: React.CSSProperties = {
-  background: '#0e1013',
-  borderTop: '1px solid #070809',
-  borderLeft: '1px solid #08090b',
-  borderRight: '1px solid #262930',
-  borderBottom: '1px solid #2a2e36',
-  boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.65)',
+  background: 'var(--bg-canvas)',
+  border: '1px solid var(--border)',
 };
 
-function Led({ color = '#10b981', pulse = false }: { color?: string; pulse?: boolean }) {
+function Led({ color = 'var(--status-ok)', pulse = false }: { color?: string; pulse?: boolean }) {
   return (
     <span
       style={{
         display: 'inline-block',
-        width: 7,
-        height: 7,
+        width: 8,
+        height: 8,
         borderRadius: '50%',
         background: color,
-        boxShadow: `0 0 6px ${color}99, inset 0 1px 1px rgba(255,255,255,0.5)`,
         animation: pulse ? 'pulse 2s infinite' : undefined,
         flexShrink: 0,
       }}
@@ -45,23 +36,9 @@ function Led({ color = '#10b981', pulse = false }: { color?: string; pulse?: boo
   );
 }
 
-function RackScrew() {
-  return (
-    <span
-      style={{
-        width: 8,
-        height: 8,
-        borderRadius: '50%',
-        background: '#2a2e37',
-        border: '1px solid #0d0e11',
-        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.18)',
-        display: 'inline-block',
-      }}
-    />
-  );
-}
-
-export default function ServersPage({ onBackToApp }: ServersPageProps) {
+export default function ServersPage() {
+  const user = useAtlasStore((s) => s.user);
+  const authLoaded = useAtlasStore((s) => s.authLoaded);
   const [servers, setServers] = useState<ServerDto[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,8 +62,12 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
   }, [selectedId]);
 
   useEffect(() => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     void loadServers();
-  }, [loadServers]);
+  }, [loadServers, user]);
 
   const handleCreate = async (input: CreateServerInput) => {
     const created = await serversApi.create(input);
@@ -155,121 +136,65 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
 
   const selected = servers.find((s) => s.id === selectedId) ?? null;
 
-  return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: '#111215',
-        backgroundImage:
-          'radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px)',
-        backgroundSize: '20px 20px',
-        color: '#e5e7eb',
-        padding: '20px 28px',
-        fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
-      }}
-    >
-      {/* Top Hardware Console Bar */}
-      <header
-        style={{
-          ...chassisBevel,
-          borderRadius: 6,
-          padding: '12px 18px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 22,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <button
-            type="button"
-            onClick={onBackToApp}
-            style={{
-              ...chassisBevel,
-              background: '#22252b',
-              color: '#d1d5db',
-              borderRadius: 4,
-              padding: '6px 12px',
-              fontSize: 12,
-              fontFamily: MONO,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            ← Back
-          </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Led color="#10b981" />
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
-                Servers
-              </div>
-              <div style={{ fontSize: 11, color: '#8b929e', fontFamily: MONO }}>
-                {servers.length} servers · {servers.reduce((a, s) => a + s.vms.length, 0)} VMs ·{' '}
-                {servers.reduce((a, s) => a + s.k8sClusters.length, 0)} K8s
-              </div>
-            </div>
-          </div>
+  if (authLoaded && !user) {
+    return (
+      <div className="servers-page">
+        <div className="empty-state">
+          <span className="empty-state-icon" aria-hidden="true">
+            <Server size={20} />
+          </span>
+          <h1>Sign in to manage your servers</h1>
+          <p>
+            Keep an inventory of your own machines, the VMs on them and the Kubernetes clusters they run.
+            Your servers are private to your account.
+          </p>
+          <a className="btn btn-primary" href={api.auth.getGoogleLoginUrl()}>
+            <LogIn size={16} aria-hidden="true" />
+            Sign In with Google
+          </a>
         </div>
+      </div>
+    );
+  }
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          style={{
-            background: '#d97706',
-            color: '#111215',
-            border: '1px solid #f59e0b',
-            borderRadius: 4,
-            padding: '7px 16px',
-            fontSize: 12,
-            fontFamily: MONO,
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-            cursor: 'pointer',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 6px rgba(0,0,0,0.4)',
-          }}
-        >
-          + Add Server
+  return (
+    <div className="servers-page">
+      <header className="page-head">
+        <div>
+          <h1>Servers</h1>
+          <p className="page-head-meta">
+            {servers.length} servers · {servers.reduce((a, s) => a + s.vms.length, 0)} VMs ·{' '}
+            {servers.reduce((a, s) => a + s.k8sClusters.length, 0)} Kubernetes clusters
+          </p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setModalOpen(true)}>
+          <Plus size={16} aria-hidden="true" />
+          Add Server
         </button>
       </header>
 
       {error && (
-        <div
-          style={{
-            ...recessedBay,
-            padding: '10px 14px',
-            borderRadius: 4,
-            borderLeft: '3px solid #ef4444',
-            color: '#fca5a5',
-            marginBottom: 16,
-            fontSize: 12,
-            fontFamily: MONO,
-          }}
-        >
-          ERR // {error}
+        <div className="alert alert-error" role="alert">
+          {error}
         </div>
       )}
 
       {loading ? (
-        <div style={{ fontFamily: MONO, fontSize: 13, color: '#8b929e' }}>
-          Loading servers...
-        </div>
+        <p className="page-head-meta">Loading servers…</p>
       ) : servers.length === 0 ? (
-        <div
-          style={{
-            ...recessedBay,
-            borderRadius: 6,
-            padding: 48,
-            textAlign: 'center',
-            fontFamily: MONO,
-            color: '#8b929e',
-            fontSize: 13,
-          }}
-        >
-          No servers yet. Click + Add Server to add one.
+        <div className="empty-state">
+          <span className="empty-state-icon" aria-hidden="true">
+            <Server size={20} />
+          </span>
+          <h2>No servers yet</h2>
+          <p>Add your first server to track its hardware, VMs and clusters.</p>
+          <button type="button" className="btn btn-primary" onClick={() => setModalOpen(true)}>
+            <Plus size={16} aria-hidden="true" />
+            Add Server
+          </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 22, alignItems: 'start' }}>
+        <div className="servers-grid">
           {/* Left: 19-inch Rack Enclosure */}
           <div
             style={{
@@ -288,9 +213,9 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                 padding: '2px 6px 6px',
                 fontSize: 10,
                 fontFamily: MONO,
-                color: '#6b7280',
+                color: 'var(--ink-muted)',
                 letterSpacing: '0.08em',
-                borderBottom: '1px solid #1f2228',
+                borderBottom: '1px solid var(--border)',
               }}
             >
               <span>Servers</span>
@@ -309,28 +234,24 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                   whileTap={{ scale: 0.99 }}
                   style={{
                     ...chassisBevel,
-                    background: active ? '#22262e' : '#181a1e',
-                    borderLeft: active ? '3px solid #f59e0b' : '1px solid #2a2d35',
+                    background: active ? 'var(--bg-inset)' : 'var(--bg-card)',
+                    borderLeft: active ? '3px solid var(--signal-accent)' : '1px solid var(--border)',
                     borderRadius: 4,
                     padding: '10px 10px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
                     textAlign: 'left',
-                    color: '#f3f4f6',
+                    color: 'var(--ink-primary)',
                     cursor: 'pointer',
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <RackScrew />
-                    <RackScrew />
-                  </div>
 
                   <div
                     style={{
                       fontFamily: MONO,
                       fontSize: 10,
-                      color: active ? '#f59e0b' : '#6b7280',
+                      color: active ? 'var(--signal-accent)' : 'var(--ink-muted)',
                       fontWeight: 700,
                       width: 24,
                     }}
@@ -340,7 +261,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
 
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                      <Led color={active ? '#f59e0b' : '#10b981'} />
+                      <Led color={active ? 'var(--signal-accent)' : 'var(--status-ok)'} />
                       <span
                         style={{
                           fontWeight: 700,
@@ -357,7 +278,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                       style={{
                         fontFamily: MONO,
                         fontSize: 10,
-                        color: '#8b929e',
+                        color: 'var(--ink-muted)',
                         marginTop: 4,
                       }}
                     >
@@ -369,7 +290,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                     style={{
                       fontFamily: MONO,
                       fontSize: 10,
-                      color: '#9ca3af',
+                      color: 'var(--ink-muted)',
                       textAlign: 'right',
                     }}
                   >
@@ -409,12 +330,12 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
                     paddingBottom: 14,
-                    borderBottom: '1px solid #262930',
+                    borderBottom: '1px solid var(--border)',
                   }}
                 >
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <Led color="#10b981" />
+                      <Led color="var(--status-ok)" />
                       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '0.02em' }}>
                         {selected.name}
                       </h2>
@@ -424,9 +345,9 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                           fontSize: 10,
                           padding: '2px 8px',
                           borderRadius: 3,
-                          background: '#262930',
-                          color: '#f59e0b',
-                          border: '1px solid #383c46',
+                          background: 'var(--border)',
+                          color: 'var(--signal-accent)',
+                          border: '1px solid var(--border-strong)',
                         }}
                       >
                         {selected.environment.toUpperCase()}
@@ -436,7 +357,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                       style={{
                         fontFamily: MONO,
                         fontSize: 11,
-                        color: '#8b929e',
+                        color: 'var(--ink-muted)',
                         marginTop: 6,
                       }}
                     >
@@ -449,9 +370,9 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                     type="button"
                     onClick={() => void handleDeleteServer(selected.id)}
                     style={{
-                      background: '#251719',
-                      color: '#fca5a5',
-                      border: '1px solid #7f1d1d',
+                      background: 'var(--status-bad-bg)',
+                      color: 'var(--status-bad)',
+                      border: '1px solid var(--status-bad-border)',
                       borderRadius: 4,
                       padding: '6px 12px',
                       fontSize: 11,
@@ -470,7 +391,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                     style={{
                       fontFamily: MONO,
                       fontSize: 10,
-                      color: '#8b929e',
+                      color: 'var(--ink-muted)',
                       letterSpacing: '0.08em',
                       marginBottom: 8,
                     }}
@@ -480,58 +401,58 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
                     {/* CPU Socket */}
                     <div style={{ ...recessedBay, borderRadius: 4, padding: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: '#6b7280' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: 'var(--ink-muted)' }}>
                         <span>SLOT_CPU</span>
-                        <Led color="#10b981" />
+                        <Led color="var(--status-ok)" />
                       </div>
                       <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
                         {selected.cpuModel || 'GENERIC_CPU'}
                       </div>
-                      <div style={{ fontFamily: MONO, fontSize: 11, color: '#f59e0b', marginTop: 2 }}>
+                      <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--signal-accent)', marginTop: 2 }}>
                         {selected.cpuCores ? `${selected.cpuCores} CORES` : 'CORES N/A'}
                       </div>
                     </div>
 
                     {/* RAM DIMM Bays */}
                     <div style={{ ...recessedBay, borderRadius: 4, padding: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: '#6b7280' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: 'var(--ink-muted)' }}>
                         <span>DIMM_BANK</span>
-                        <Led color="#10b981" />
+                        <Led color="var(--status-ok)" />
                       </div>
                       <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
                         {selected.ramGb ? `${selected.ramGb} GB` : '—'}
                       </div>
-                      <div style={{ fontFamily: MONO, fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
+                      <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink-muted)', marginTop: 2 }}>
                         {selected.ramType || 'ECC_MEM'}
                       </div>
                     </div>
 
                     {/* Storage Drive Bay */}
                     <div style={{ ...recessedBay, borderRadius: 4, padding: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: '#6b7280' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: 'var(--ink-muted)' }}>
                         <span>DRIVE_BAY_0</span>
-                        <Led color="#f59e0b" />
+                        <Led color="var(--signal-accent)" />
                       </div>
                       <div style={{ fontFamily: MONO, fontSize: 13, fontWeight: 700, marginTop: 8 }}>
                         {selected.storageGb ? `${selected.storageGb} GB` : '—'}
                       </div>
-                      <div style={{ fontFamily: MONO, fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
+                      <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink-muted)', marginTop: 2 }}>
                         {selected.storageType || 'NVMe'}
                       </div>
                     </div>
 
                     {/* PCIe GPU Slot */}
                     <div style={{ ...recessedBay, borderRadius: 4, padding: 12 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: '#6b7280' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 10, color: 'var(--ink-muted)' }}>
                         <span>PCIE_X16</span>
-                        <Led color={selected.gpus.length > 0 ? '#10b981' : '#374151'} />
+                        <Led color={selected.gpus.length > 0 ? 'var(--status-ok)' : 'var(--border)'} />
                       </div>
                       <div style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, marginTop: 8 }}>
                         {selected.gpus.length > 0
                           ? selected.gpus.map((g) => `${g.count}× ${g.model}`).join(', ')
                           : 'EMPTY_PLATE'}
                       </div>
-                      <div style={{ fontFamily: MONO, fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
+                      <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink-muted)', marginTop: 2 }}>
                         {selected.gpus.length > 0 && selected.gpus[0].vramGb
                           ? `${selected.gpus[0].vramGb} GB VRAM`
                           : 'NO_ACCELERATOR'}
@@ -543,7 +464,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                 {/* Nested Virtualization: VMs */}
                 <div style={{ ...recessedBay, borderRadius: 5, padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: '#d1d5db' }}>
+                    <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: 'var(--ink-primary)' }}>
                       HYPERVISOR // VIRTUAL MACHINES ({selected.vms.length})
                     </span>
                     <button
@@ -551,8 +472,8 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                       onClick={() => void handleAddQuickVm(selected.id)}
                       style={{
                         ...chassisBevel,
-                        background: '#22252b',
-                        color: '#f59e0b',
+                        background: 'var(--bg-inset)',
+                        color: 'var(--signal-accent)',
                         borderRadius: 4,
                         padding: '4px 10px',
                         fontSize: 11,
@@ -566,7 +487,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                   </div>
 
                   {selected.vms.length === 0 ? (
-                    <div style={{ fontFamily: MONO, fontSize: 11, color: '#6b7280' }}>
+                    <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink-muted)' }}>
                       NO GUEST VMs ALLOCATED
                     </div>
                   ) : (
@@ -586,9 +507,9 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <Led color={vm.status === 'running' ? '#10b981' : '#f59e0b'} />
-                            <strong style={{ color: '#f3f4f6' }}>{vm.name}</strong>
-                            <span style={{ color: '#8b929e' }}>
+                            <Led color={vm.status === 'running' ? 'var(--status-ok)' : 'var(--signal-accent)'} />
+                            <strong style={{ color: 'var(--ink-primary)' }}>{vm.name}</strong>
+                            <span style={{ color: 'var(--ink-muted)' }}>
                               {vm.vcpu}vCPU · {vm.ramGb}G · {vm.storageGb}G · {vm.os}
                             </span>
                           </div>
@@ -598,7 +519,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                             style={{
                               background: 'transparent',
                               border: 'none',
-                              color: '#fca5a5',
+                              color: 'var(--status-bad)',
                               fontFamily: MONO,
                               fontSize: 11,
                               cursor: 'pointer',
@@ -615,7 +536,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                 {/* Nested K8s Clusters */}
                 <div style={{ ...recessedBay, borderRadius: 5, padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: '#d1d5db' }}>
+                    <span style={{ fontFamily: MONO, fontSize: 11, fontWeight: 700, color: 'var(--ink-primary)' }}>
                       ORCHESTRATION // KUBERNETES NODES ({selected.k8sClusters.length})
                     </span>
                     <button
@@ -623,8 +544,8 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                       onClick={() => void handleAddQuickK8s(selected.id)}
                       style={{
                         ...chassisBevel,
-                        background: '#22252b',
-                        color: '#10b981',
+                        background: 'var(--bg-inset)',
+                        color: 'var(--status-ok)',
                         borderRadius: 4,
                         padding: '4px 10px',
                         fontSize: 11,
@@ -638,7 +559,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                   </div>
 
                   {selected.k8sClusters.length === 0 ? (
-                    <div style={{ fontFamily: MONO, fontSize: 11, color: '#6b7280' }}>
+                    <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--ink-muted)' }}>
                       NO KUBERNETES CLUSTERS LINKED
                     </div>
                   ) : (
@@ -658,9 +579,9 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <Led color={cl.status === 'active' ? '#10b981' : '#ef4444'} />
-                            <strong style={{ color: '#f3f4f6' }}>{cl.name}</strong>
-                            <span style={{ color: '#8b929e' }}>
+                            <Led color={cl.status === 'active' ? 'var(--status-ok)' : 'var(--status-bad)'} />
+                            <strong style={{ color: 'var(--ink-primary)' }}>{cl.name}</strong>
+                            <span style={{ color: 'var(--ink-muted)' }}>
                               v{cl.version} · ROLE: {cl.nodeRole.toUpperCase()}
                             </span>
                           </div>
@@ -670,7 +591,7 @@ export default function ServersPage({ onBackToApp }: ServersPageProps) {
                             style={{
                               background: 'transparent',
                               border: 'none',
-                              color: '#fca5a5',
+                              color: 'var(--status-bad)',
                               fontFamily: MONO,
                               fontSize: 11,
                               cursor: 'pointer',

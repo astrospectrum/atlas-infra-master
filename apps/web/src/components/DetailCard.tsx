@@ -4,6 +4,7 @@ import { NODE_TYPES } from '@atlas/shared';
 import { LAYERS } from '@atlas/shared';
 import { isDraftBackedState, useAtlasStore } from '../store/useAtlasStore';
 import { Inspector } from './Inspector';
+import { NodeIcon, layerClass } from '../ui/NodeIcon';
 
 export function DetailCard() {
   const selectedId = useAtlasStore((s) => s.selectedId);
@@ -97,7 +98,9 @@ export function DetailCard() {
       </div>
 
       <div className="placard-identity">
-        <span className="placard-glyph">{info.glyph}</span>
+        <span className={`placard-glyph node-tile ${layerClass(n.layer)}`}>
+          <NodeIcon type={n.type} size={20} />
+        </span>
         <div>
           <h2 className="placard-title">{n.label}</h2>
           <div className="placard-subtitle">

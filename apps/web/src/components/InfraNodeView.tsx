@@ -2,6 +2,7 @@ import { Handle, Position, type NodeProps, type Node } from '@xyflow/react';
 import type { InfraNodeData } from '../layout/elk';
 import { NODE_TYPES } from '@atlas/shared';
 import { useAtlasStore } from '../store/useAtlasStore';
+import { NodeIcon, layerClass } from '../ui/NodeIcon';
 
 export function InfraNodeView({ data }: NodeProps<Node<InfraNodeData, 'infra'>>) {
   const { node } = data;
@@ -9,10 +10,10 @@ export function InfraNodeView({ data }: NodeProps<Node<InfraNodeData, 'infra'>>)
   const selected = useAtlasStore((s) => s.selectedId === node.id);
 
   return (
-    <div className={`infra-node${selected ? ' selected' : ''}`}>
+    <div className={`infra-node ${layerClass(node.layer)}${selected ? ' selected' : ''}`}>
       <Handle type="target" position={Position.Top} className="handle" />
-      <div className="infra-node-glyph" aria-hidden="true">
-        {info.glyph}
+      <div className="infra-node-glyph node-tile" aria-hidden="true">
+        <NodeIcon type={node.type} size={15} />
       </div>
       <div className="infra-node-body">
         <div className="infra-node-label" title={node.label}>

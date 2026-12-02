@@ -1,4 +1,5 @@
 import { LAYERS, type LayerId } from '@atlas/shared';
+import { layerClass } from '../ui/NodeIcon';
 import { useArchitecture } from '../store/useArchitecture';
 import { useAtlasStore } from '../store/useAtlasStore';
 
@@ -64,6 +65,7 @@ export function LayerPanel() {
               onClick={() => toggle(id)}
               title={layer.description}
             >
+              <span className={`layer-dot ${layerClass(id)}`} aria-hidden="true" />
               <span className="layer-eye" aria-hidden="true">
                 {on ? (
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
