@@ -25,7 +25,7 @@ RUN pnpm --filter @atlas/api deploy --prod --legacy /out/api \
   && rm -rf /out/api/src /out/api/dist/test
 
 FROM ${NODE_IMAGE} AS runtime
-RUN apk add --no-cache tini nginx=1.30.8-r0 && rm -f /etc/nginx/http.d/default.conf
+RUN apk add --no-cache tini nginx=1.30.8-r1 && rm -f /etc/nginx/http.d/default.conf
 ENV NODE_ENV=production HOME=/tmp
 WORKDIR /app
 COPY --from=build /out/api ./
