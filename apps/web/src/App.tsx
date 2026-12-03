@@ -18,6 +18,7 @@ import { AppHeader, VIEW_PATHS, viewFromPath, type AppView } from './shell/AppHe
 import { GuidePage } from './guide/GuidePage';
 import { CommandPalette } from './shell/CommandPalette';
 import { StageCompare } from './components/StageCompare';
+import { YamlTab } from './editor/YamlTab';
 
 // CodeMirror is only loaded once someone toggles the YAML drawer in build mode.
 const EditorPanel = lazy(() => import('./editor/EditorPanel'));
@@ -31,6 +32,7 @@ export default function App() {
   const architectureId = useAtlasStore((s) => s.architectureId);
   const appMode = useAtlasStore((s) => s.appMode);
   const editorOpen = useAtlasStore((s) => s.editorOpen);
+  const setEditorOpen = useAtlasStore((s) => s.setEditorOpen);
   const draftText = useAtlasStore((s) => s.draftText);
   const selectedId = useAtlasStore((s) => s.selectedId);
   const select = useAtlasStore((s) => s.select);
@@ -86,6 +88,7 @@ export default function App() {
   const isDraftBacked = isDraftBackedState({ architectureId, cloudArchitectures });
   const isBuild = appMode === 'build';
   const showYamlDrawer = isBuild && editorOpen && !sidebarCollapsed;
+  const showYamlTab = isBuild && !editorOpen && !sidebarCollapsed;
 
   // ⌘/Ctrl+K opens the architecture switcher, `[` collapses the Studio sidebar, Esc clears selection/trace.
   useEffect(() => {
@@ -107,6 +110,12 @@ export default function App() {
         return;
       }
 
+      if (e.key.toLowerCase() === 'y' && isBuild && !e.metaKey && !e.ctrlKey && !e.altKey && !isInput) {
+        e.preventDefault();
+        setEditorOpen(!editorOpen);
+        return;
+      }
+
       if (e.key === 'Escape' && !isInput && !companyDrawerOpen && !saveModal.open) {
         if (selectedId) select(null);
         stopTrace();
@@ -114,7 +123,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, paletteOpen, selectedId, select, stopTrace, companyDrawerOpen, saveModal.open]);
+  }, [view, paletteOpen, selectedId, select, stopTrace, companyDrawerOpen, saveModal.open, isBuild, editorOpen, setEditorOpen]);
 
   const onShare = async () => {
     const url =
@@ -224,6 +233,7 @@ export default function App() {
             <EditorPanel />
           </Suspense>
         )}
+        {showYamlTab && <YamlTab />}
 
         <main className="workbench-stage">
           <ReactFlowProvider>

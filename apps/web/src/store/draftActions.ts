@@ -17,7 +17,6 @@ export function replaceDraft(text: string, what: string): boolean {
   }
   state.setArchitecture(CUSTOM_ID);
   useAtlasStore.getState().loadDraftText(text);
-  useAtlasStore.getState().setEditorOpen(true);
   return true;
 }
 

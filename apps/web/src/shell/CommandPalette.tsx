@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   BookOpen,
+  Braces,
   Copy,
   FileImage,
   FileCode2,
@@ -62,6 +63,8 @@ export function CommandPalette({ open, onClose, view, onNavigate }: CommandPalet
   const toggleTheme = useAtlasStore((s) => s.toggleTheme);
   const setCompareOpen = useAtlasStore((s) => s.setCompareOpen);
   const setNotice = useAtlasStore((s) => s.setNotice);
+  const editorOpen = useAtlasStore((s) => s.editorOpen);
+  const setEditorOpen = useAtlasStore((s) => s.setEditorOpen);
 
   useEffect(() => {
     if (!open) return;
@@ -104,6 +107,18 @@ export function CommandPalette({ open, onClose, view, onNavigate }: CommandPalet
       ...(hasStages
         ? [{ id: 'act:compare', label: 'Compare stages', icon: <GitCompareArrows size={16} />, keywords: 'diff evolution stage', run: () => { inStudio(); setCompareOpen(true); } }]
         : []),
+      {
+        id: 'act:yaml-panel',
+        label: editorOpen ? 'Hide YAML editor' : 'Show YAML editor',
+        hint: 'Y',
+        icon: <Braces size={16} />,
+        keywords: 'yaml editor panel toggle code source',
+        run: () => {
+          inStudio();
+          if (!editorOpen) setAppMode('build');
+          setEditorOpen(!editorOpen);
+        },
+      },
       { id: 'act:fit', label: 'Fit diagram to screen', icon: <Maximize size={16} />, keywords: 'zoom view', run: () => { inStudio(); requestCanvas({ kind: 'fit-all' }); } },
       { id: 'act:png', label: 'Export as PNG', icon: <FileImage size={16} />, keywords: 'download image picture', run: () => { inStudio(); requestCanvas({ kind: 'export', format: 'png' }); } },
       { id: 'act:svg', label: 'Export as SVG', icon: <FileImage size={16} />, keywords: 'download vector image', run: () => { inStudio(); requestCanvas({ kind: 'export', format: 'svg' }); } },
@@ -174,7 +189,7 @@ export function CommandPalette({ open, onClose, view, onNavigate }: CommandPalet
       },
     });
     return out;
-  }, [staged, arch, view, architectureId, cloudArchitectures, onNavigate, select, requestCanvas, setAppMode, setCompareOpen, setArchitecture, setNotice, toggleTheme]);
+  }, [staged, arch, view, architectureId, cloudArchitectures, onNavigate, select, requestCanvas, setAppMode, setCompareOpen, setArchitecture, setNotice, toggleTheme, editorOpen, setEditorOpen]);
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = items.filter((i) => matches(i, words));

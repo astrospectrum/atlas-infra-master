@@ -15,6 +15,7 @@ import {
   type ParseResult,
 } from '@atlas/shared';
 import { api, ApiError } from '../api/client';
+import { clampEditorWidth, readYamlPanelPrefs, writeYamlPanelPrefs } from '../editor/yamlPanelPrefs';
 
 /** Pseudo-id of the user's own local scratch architecture in the selector. */
 export const CUSTOM_ID = 'custom';
@@ -76,6 +77,8 @@ export interface AtlasState {
 
   /** Active editor buffer (`CUSTOM_ID` local draft OR an opened cloud architecture). */
   editorOpen: boolean;
+  /** Width of the docked YAML panel in px (remembered per browser). */
+  editorWidth: number;
   draftText: string;
   /** Preserved local scratch draft so viewing a cloud architecture never overwrites localStorage. */
   localDraftText: string;
@@ -86,6 +89,7 @@ export interface AtlasState {
   /** Next successful parse turns every layer on (set after loading a new document). */
   resetLayersOnParse: boolean;
   setEditorOpen: (open: boolean) => void;
+  setEditorWidth: (width: number) => void;
   setDraftText: (text: string) => void;
   loadDraftText: (text: string) => void;
   applyParse: (result: ParseResult) => void;
@@ -200,7 +204,8 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
   traceStep: 0,
   tracePlaying: false,
 
-  editorOpen: false,
+  editorOpen: readYamlPanelPrefs().open,
+  editorWidth: readYamlPanelPrefs().width,
   draftText: initialLocalDraft,
   localDraftText: initialLocalDraft,
   draftTextRev: 0,
@@ -314,7 +319,15 @@ export const useAtlasStore = create<AtlasState>((set, get) => ({
   setTraceStep: (step) => set({ traceStep: step }),
   setTracePlaying: (playing) => set({ tracePlaying: playing }),
 
-  setEditorOpen: (open) => set({ editorOpen: open }),
+  setEditorOpen: (open) => {
+    set({ editorOpen: open });
+    writeYamlPanelPrefs({ open, width: get().editorWidth });
+  },
+  setEditorWidth: (width) => {
+    const next = clampEditorWidth(width);
+    set({ editorWidth: next });
+    writeYamlPanelPrefs({ open: get().editorOpen, width: next });
+  },
   setDraftText: (text) =>
     set((s) => ({
       draftText: text,

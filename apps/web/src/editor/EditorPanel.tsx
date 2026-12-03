@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { ChevronDown, ChevronUp, PanelLeftClose } from 'lucide-react';
 import { BLANK_TEMPLATE, formatYaml, locateItem } from '@atlas/shared';
 import { CUSTOM_ID, selectActiveCloud, useAtlasStore } from '../store/useAtlasStore';
 import { replaceDraft, shareUrl } from '../store/draftActions';
 import { DetailCard } from '../components/DetailCard';
 import { YamlEditor, type YamlEditorHandle } from './YamlEditor';
+import { EDITOR_DEFAULT_WIDTH } from './yamlPanelPrefs';
 
 type Tab = 'yaml' | 'details';
 
@@ -21,6 +23,9 @@ export default function EditorPanel() {
   const setDraftText = useAtlasStore((s) => s.setDraftText);
   const loadDraftText = useAtlasStore((s) => s.loadDraftText);
   const activeCloud = useAtlasStore((s) => selectActiveCloud(s));
+  const editorWidth = useAtlasStore((s) => s.editorWidth);
+  const setEditorWidth = useAtlasStore((s) => s.setEditorWidth);
+  const setEditorOpen = useAtlasStore((s) => s.setEditorOpen);
 
   const isLocalScratch = architectureId === CUSTOM_ID;
   const canWriteText = isLocalScratch || Boolean(activeCloud?.permissions.canEdit);
@@ -29,6 +34,39 @@ export default function EditorPanel() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('yaml');
   const [notice, setNotice] = useState<string | null>(null);
+  const [issuesOpen, setIssuesOpen] = useState(true);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  /** Drag the right edge to resize; the width is saved when the drag ends. */
+  const onResizeStart = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const left = panelRef.current?.getBoundingClientRect().left ?? 0;
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    let latest = editorWidth;
+    const onMove = (ev: PointerEvent) => {
+      latest = Math.max(240, ev.clientX - left);
+      setDragWidth(latest);
+    };
+    const onUp = () => {
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+      setDragWidth(null);
+      setEditorWidth(latest);
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  };
+
+  const onResizeKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowLeft') setEditorWidth(editorWidth - 32);
+    else if (e.key === 'ArrowRight') setEditorWidth(editorWidth + 32);
+    else return;
+    e.preventDefault();
+  };
 
   // Text replaced from outside (template, import, share link, canvas edits) flows into the editor.
   useEffect(() => {
@@ -98,7 +136,12 @@ export default function EditorPanel() {
   };
 
   return (
-    <aside className="editor-panel" aria-label="Architecture DSL Workspace">
+    <aside
+      ref={panelRef}
+      className={`editor-panel${dragWidth !== null ? ' is-resizing' : ''}`}
+      aria-label="YAML editor"
+      style={{ width: dragWidth ?? editorWidth }}
+    >
       <div className="editor-tabs">
         <button
           className={tab === 'yaml' ? 'on' : ''}
@@ -125,6 +168,15 @@ export default function EditorPanel() {
                 ? `! ${warnings.length} warning${warnings.length > 1 ? 's' : ''}`
                 : `✓ Validated · ${draft?.nodes.length ?? 0} nodes`}
         </span>
+        <button
+          type="button"
+          className="editor-hide"
+          onClick={() => setEditorOpen(false)}
+          title="Hide YAML (Y)"
+          aria-label="Hide YAML editor"
+        >
+          <PanelLeftClose size={15} />
+        </button>
       </div>
 
       <div className="editor-toolbar">
@@ -168,15 +220,45 @@ export default function EditorPanel() {
       {tab === 'details' && <DetailCard />}
 
       {tab === 'yaml' && diagnostics.length > 0 && (
-        <ul className="editor-issues" role="alert" aria-label="Syntax diagnostics">
-          {diagnostics.map((d, i) => (
-            <li key={i} className={d.severity} onClick={() => editor.current?.reveal(d.from, d.to, true)}>
-              <span className="issue-line tabular">L{d.line}</span>
-              <span className="issue-msg">{d.message}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="editor-issues-wrap">
+          <button
+            type="button"
+            className={`editor-issues-head ${errors.length ? 'bad' : 'warn'}`}
+            onClick={() => setIssuesOpen((o) => !o)}
+            aria-expanded={issuesOpen}
+          >
+            <span>
+              {errors.length > 0 && `${errors.length} error${errors.length > 1 ? 's' : ''}`}
+              {errors.length > 0 && warnings.length > 0 && ' · '}
+              {warnings.length > 0 && `${warnings.length} warning${warnings.length > 1 ? 's' : ''}`}
+            </span>
+            {issuesOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          </button>
+          {issuesOpen && (
+            <ul className="editor-issues" role="alert" aria-label="Syntax diagnostics">
+              {diagnostics.map((d, i) => (
+                <li key={i} className={d.severity} onClick={() => editor.current?.reveal(d.from, d.to, true)}>
+                  <span className="issue-line tabular">L{d.line}</span>
+                  <span className="issue-msg">{d.message}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
+
+      <div
+        className="editor-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize YAML editor"
+        aria-valuenow={editorWidth}
+        tabIndex={0}
+        title="Drag to resize · double-click to reset"
+        onPointerDown={onResizeStart}
+        onDoubleClick={() => setEditorWidth(EDITOR_DEFAULT_WIDTH)}
+        onKeyDown={onResizeKey}
+      />
     </aside>
   );
 }
