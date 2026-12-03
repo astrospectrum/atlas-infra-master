@@ -171,7 +171,7 @@ button {
   font-family: inherit;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: var(--bg-surface);texts when you hover the 3d model are so big and unreadable
+  background: var(--bg-surface);
   color: var(--ink-primary);
   border-radius: 5px;
   transition: background var(--dur) var(--ease),
