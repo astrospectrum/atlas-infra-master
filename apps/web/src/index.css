@@ -171,7 +171,7 @@ button {
   font-family: inherit;
   cursor: pointer;
   border: 1px solid var(--border);
-  background: var(--bg-surface);
+  background: var(--bg-surface);texts when you hover the 3d model are so big and unreadable
   color: var(--ink-primary);
   border-radius: 5px;
   transition: background var(--dur) var(--ease),
@@ -4636,6 +4636,7 @@ body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+<<<<<<< HEAD
 .field-grid.cols-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -4644,6 +4645,27 @@ body {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+=======
+
+.atlas-hero-stage {
+  display: grid !important;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) !important;
+  gap: 56px !important;
+  align-items: start !important;
+}
+
+.atlas-hero-stage > :last-child {
+  justify-self: end !important;
+  width: 100% !important;
+  padding-left: 600px !important;
+}
+
+.atlas-hero-copy {
+  position: sticky !important;
+  top: 88px !important;
+  padding-right: 24px !important;
+  border-right: 1px solid #262930 !important;
+>>>>>>> d239dbc (fix: update)
 }
 .field.span-2 { grid-column: span 2; }
 .field.span-3 { grid-column: span 3; }
@@ -5408,4 +5430,47 @@ code.sv-cell-sub {
   .sv-stat-value { font-size: 19px; }
   .sv-stat-sub { white-space: normal; }
   .sv-detail-actions { width: 100%; }
+}
+
+.atlas-hud-callout {
+  width: 230px !important;
+  padding: 10px 12px !important;
+  background: #191b1f !important;
+  border: 1px solid #343841 !important;
+  border-radius: 5px !important;
+  color: #f3f4f6 !important;
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55) !important;
+}
+
+.atlas-hud-title {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  margin: 4px 0 6px !important;
+}
+
+.atlas-hud-chip {
+  font-size: 10px !important;
+  padding: 2px 6px !important;
+  background: #22252b !important;
+  border: 1px solid #343841 !important;
+}
+
+.atlas-tier-pill-code,
+.atlas-hud-code {
+  color: #f59e0b !important;
+}
+
+.atlas-tier-pill-name,
+.atlas-hud-title,
+.atlas-hud-chip {
+  color: #f3f4f6 !important;
+}
+
+.atlas-tier-pill-cap,
+.atlas-hud-capacity,
+.atlas-hud-metrics,
+.atlas-hud-cta {
+  color: #9ca3af !important;
 }
